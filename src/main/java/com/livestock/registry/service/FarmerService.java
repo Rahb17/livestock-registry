@@ -4,6 +4,7 @@ import com.livestock.registry.dto.request.CreateFarmerRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.entity.Farmer;
 import com.livestock.registry.exception.DuplicateResourceException;
+import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.mapper.FarmerMapper;
 import com.livestock.registry.repository.FarmerRepository;
 import lombok.RequiredArgsConstructor;
@@ -36,5 +37,13 @@ public class FarmerService {
 
         log.info("Created farmer with id={} and status={}", savedFarmer.getId(), savedFarmer.getStatus());
         return farmerMapper.toResponse(savedFarmer);
+    }
+
+    @Transactional(readOnly = true)
+    public FarmerResponse getFarmerById(Long id) {
+        Farmer farmer = farmerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Farmer not found with id: " + id));
+        log.debug("Retrieved farmer with id={} and status={}", farmer.getId(), farmer.getStatus());
+        return farmerMapper.toResponse(farmer);
     }
 }

@@ -5,6 +5,7 @@ import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.entity.Farmer;
 import com.livestock.registry.enums.FarmerStatus;
 import com.livestock.registry.exception.DuplicateResourceException;
+import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.mapper.FarmerMapper;
 import com.livestock.registry.repository.FarmerRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -80,5 +82,54 @@ class FarmerServiceTest {
 
         assertEquals("Farmer with mobile '9847123456' already exists", ex.getMessage());
         verify(farmerRepository, never()).save(any(Farmer.class));
+    }
+
+    @Test
+    void getFarmerById_whenFarmerExists_returnsFarmerResponse() {
+        Farmer farmer = buildFarmer(1L, "Rajan Nair", "9847123456", "Kottayam", FarmerStatus.ACTIVE);
+        when(farmerRepository.findById(1L)).thenReturn(Optional.of(farmer));
+
+        FarmerResponse response = farmerService.getFarmerById(1L);
+
+        assertEquals(1L, response.getId());
+        assertEquals("Rajan Nair", response.getName());
+        assertEquals("9847123456", response.getMobile());
+        assertEquals("Kottayam", response.getVillage());
+        assertEquals(FarmerStatus.ACTIVE, response.getStatus());
+        assertEquals(farmer.getCreatedAt(), response.getCreatedAt());
+    }
+
+    @Test
+    void getFarmerById_whenFarmerIsInactive_returnsFarmerResponse() {
+        Farmer farmer = buildFarmer(2L, "Meera Menon", "9895234567", "Thrissur", FarmerStatus.INACTIVE);
+        when(farmerRepository.findById(2L)).thenReturn(Optional.of(farmer));
+
+        FarmerResponse response = farmerService.getFarmerById(2L);
+
+        assertEquals(2L, response.getId());
+        assertEquals(FarmerStatus.INACTIVE, response.getStatus());
+    }
+
+    @Test
+    void getFarmerById_whenFarmerNotFound_throwsResourceNotFoundException() {
+        when(farmerRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ResourceNotFoundException ex = assertThrows(
+                ResourceNotFoundException.class,
+                () -> farmerService.getFarmerById(999L)
+        );
+
+        assertEquals("Farmer not found with id: 999", ex.getMessage());
+    }
+
+    private Farmer buildFarmer(Long id, String name, String mobile, String village, FarmerStatus status) {
+        Farmer farmer = new Farmer();
+        farmer.setId(id);
+        farmer.setName(name);
+        farmer.setMobile(mobile);
+        farmer.setVillage(village);
+        farmer.setStatus(status);
+        farmer.setCreatedAt(LocalDateTime.of(2026, 12, 22, 9, 40, 15));
+        return farmer;
     }
 }

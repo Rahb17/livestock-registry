@@ -5,6 +5,7 @@ import com.livestock.registry.dto.response.ApiErrorResponse;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.service.FarmerService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +16,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -116,5 +119,74 @@ public class FarmerController {
     ) {
         FarmerResponse response = farmerService.createFarmer(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Operation(
+            summary = "Get a farmer by ID",
+            description = "Retrieves a farmer record by unique identifier, regardless of status (ACTIVE or INACTIVE)."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Farmer retrieved successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = FarmerResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid (non-numeric) farmer ID",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T09:45:00",
+                                              "status": 400,
+                                              "error": "Bad Request",
+                                              "message": "Invalid value 'abc' for parameter 'id'",
+                                              "path": "/api/v1/farmers/abc"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Farmer not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T09:45:00",
+                                              "status": 404,
+                                              "error": "Not Found",
+                                              "message": "Farmer not found with id: 999",
+                                              "path": "/api/v1/farmers/999"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Unexpected internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)
+                    )
+            )
+    })
+    @GetMapping("/{id}")
+    public ResponseEntity<FarmerResponse> getFarmerById(
+            @Parameter(description = "Unique farmer identifier", example = "1")
+            @PathVariable Long id
+    ) {
+        FarmerResponse response = farmerService.getFarmerById(id);
+        return ResponseEntity.ok(response);
     }
 }

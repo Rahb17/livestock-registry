@@ -9,6 +9,7 @@ import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.enums.FarmerStatus;
 import com.livestock.registry.exception.BusinessRuleException;
 import com.livestock.registry.exception.DuplicateResourceException;
+import com.livestock.registry.exception.InvalidPaginationException;
 import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.service.FarmerService;
 import org.junit.jupiter.api.Test;
@@ -531,6 +532,36 @@ class FarmerControllerTest {
                 .andExpect(jsonPath("$.message", containsString("text/plain")))
                 .andExpect(jsonPath("$.message", containsString("not supported")))
                 .andExpect(jsonPath("$.path").value("/api/v1/farmers"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void listFarmers_withOffsetOverflow_returns400WithoutFieldErrors() throws Exception {
+        when(farmerService.listFarmers(107374183, 20, null))
+                .thenThrow(new InvalidPaginationException("Page offset (2147483660) exceeds maximum supported value (2147483647)"));
+
+        mockMvc.perform(get("/api/v1/farmers")
+                        .param("page", "107374183")
+                        .param("size", "20"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Page offset (2147483660) exceeds maximum supported value (2147483647)"))
+                .andExpect(jsonPath("$.path").value("/api/v1/farmers"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void listFarmers_withIntegerMaxValuePage_returns400WithoutFieldErrors() throws Exception {
+        when(farmerService.listFarmers(Integer.MAX_VALUE, 1, null))
+                .thenThrow(new InvalidPaginationException("Page index must not exceed 2147483646"));
+
+        mockMvc.perform(get("/api/v1/farmers")
+                        .param("page", "2147483647")
+                        .param("size", "1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Page index must not exceed 2147483646"))
                 .andExpect(jsonPath("$.fieldErrors").doesNotExist());
     }
 }

@@ -11,6 +11,7 @@ import com.livestock.registry.enums.Gender;
 import com.livestock.registry.enums.Species;
 import com.livestock.registry.exception.BusinessRuleException;
 import com.livestock.registry.exception.DuplicateResourceException;
+import com.livestock.registry.exception.InvalidPaginationException;
 import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.mapper.AnimalMapper;
 import com.livestock.registry.repository.AnimalRepository;
@@ -243,6 +244,37 @@ class AnimalServiceTest {
         assertTrue(response.isEmpty());
         assertEquals(0, response.getTotalElements());
         assertEquals(0, response.getTotalPages());
+    }
+
+    @Test
+    void listAnimals_withMaxSupportedOffset_queriesRepository() {
+        Pageable expectedPageable = PageRequest.of(107374182, 20, Sort.by(Sort.Direction.ASC, "id"));
+        when(animalRepository.findByFilters(null, null, null, expectedPageable))
+                .thenReturn(new PageImpl<>(List.of(), expectedPageable, 4));
+
+        PageResponse<AnimalResponse> response = animalService.listAnimals(null, null, null, 107374182, 20);
+
+        verify(animalRepository).findByFilters(null, null, null, expectedPageable);
+        assertTrue(response.isEmpty());
+        assertTrue(response.isLast());
+    }
+
+    @Test
+    void listAnimals_withOffsetOverflow_throwsInvalidPaginationExceptionWithoutQueryingRepo() {
+        assertThrows(
+                InvalidPaginationException.class,
+                () -> animalService.listAnimals(null, null, null, 107374183, 20)
+        );
+        verify(animalRepository, never()).findByFilters(any(), any(), any(), any());
+    }
+
+    @Test
+    void listAnimals_withIntegerMaxValuePage_throwsInvalidPaginationExceptionWithoutQueryingRepo() {
+        assertThrows(
+                InvalidPaginationException.class,
+                () -> animalService.listAnimals(null, null, null, Integer.MAX_VALUE, 1)
+        );
+        verify(animalRepository, never()).findByFilters(any(), any(), any(), any());
     }
 
     private Animal buildAnimal(Long id, String tagNumber, AnimalStatus status, Farmer farmer) {

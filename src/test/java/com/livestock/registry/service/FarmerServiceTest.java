@@ -10,6 +10,7 @@ import com.livestock.registry.enums.AnimalStatus;
 import com.livestock.registry.enums.FarmerStatus;
 import com.livestock.registry.exception.BusinessRuleException;
 import com.livestock.registry.exception.DuplicateResourceException;
+import com.livestock.registry.exception.InvalidPaginationException;
 import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.mapper.FarmerMapper;
 import com.livestock.registry.repository.AnimalRepository;
@@ -194,6 +195,38 @@ class FarmerServiceTest {
         assertTrue(response.isEmpty());
         assertEquals(0, response.getTotalElements());
         assertEquals(0, response.getTotalPages());
+    }
+
+    @Test
+    void listFarmers_withMaxSupportedOffset_queriesRepository() {
+        Pageable expectedPageable = PageRequest.of(107374182, 20, Sort.by(Sort.Direction.ASC, "id"));
+        when(farmerRepository.findAll(expectedPageable))
+                .thenReturn(new PageImpl<>(List.of(), expectedPageable, 2));
+
+        PageResponse<FarmerResponse> response = farmerService.listFarmers(107374182, 20, null);
+
+        verify(farmerRepository).findAll(expectedPageable);
+        assertTrue(response.isEmpty());
+        assertTrue(response.isLast());
+    }
+
+    @Test
+    void listFarmers_withOffsetOverflow_throwsInvalidPaginationExceptionWithoutQueryingRepo() {
+        assertThrows(
+                InvalidPaginationException.class,
+                () -> farmerService.listFarmers(107374183, 20, null)
+        );
+        verify(farmerRepository, never()).findAll(any(Pageable.class));
+        verify(farmerRepository, never()).findByStatus(any(), any());
+    }
+
+    @Test
+    void listFarmers_withIntegerMaxValuePage_throwsInvalidPaginationExceptionWithoutQueryingRepo() {
+        assertThrows(
+                InvalidPaginationException.class,
+                () -> farmerService.listFarmers(Integer.MAX_VALUE, 1, null)
+        );
+        verify(farmerRepository, never()).findAll(any(Pageable.class));
     }
 
     @Test

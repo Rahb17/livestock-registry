@@ -62,7 +62,7 @@ All unit, controller, repository, and integration tests run during `verify`:
 ./mvnw clean verify
 ```
 
-Current test suite (**116 tests**, all passing):
+Current test suite (**130 tests**, all passing):
 
 - Service unit tests (Mockito): `FarmerServiceTest`, `AnimalServiceTest`, `VaccinationServiceTest`
 - Controller tests (`@WebMvcTest` + MockMvc): `FarmerControllerTest`, `AnimalControllerTest`, `VaccinationControllerTest`
@@ -277,7 +277,7 @@ All error responses are returned by `GlobalExceptionHandler` (`@RestControllerAd
 
 ## 17. Assumptions
 
-- **Pagination defaults and cap:** `GET /api/v1/farmers` and `GET /api/v1/animals` default to `page=0` and `size=20`, sorted by `id` ascending. Maximum page size is capped at `100` as a performance safeguard.
+- **Pagination defaults and cap:** `GET /api/v1/farmers` and `GET /api/v1/animals` default to `page=0` and `size=20`, sorted by `id` ascending. Maximum page size is capped at `100` as a performance safeguard. Page index must not exceed `2147483646` (`Integer.MAX_VALUE - 1`, avoiding `PageImpl.hasNext()` int overflow on `last`), and `(long) page * size` must not exceed `2147483647` (`Integer.MAX_VALUE`, JPA's `setFirstResult(int)` limit); exceeding either returns `400 Bad Request`.
 - **Animal `farmerId` filter with no matches:** `GET /api/v1/animals?farmerId=999` returns `200 OK` with an empty `content` page (no extra existence query error).
 - **Full-update `PUT` semantics:** `PUT /api/v1/farmers/{id}` is treated as a full update of the three editable fields (`name`, `mobile`, `village`). `id`, `status`, and `createdAt` are preserved unchanged. Status changes are handled separately via `PATCH /api/v1/farmers/{id}/status`.
 - **Unrestricted `village` length:** The assessment does not specify a max length for `village`, so only `@NotBlank` is enforced and the column uses H2 `TEXT` to avoid artificial truncation.
@@ -296,7 +296,7 @@ All error responses are returned by `GlobalExceptionHandler` (`@RestControllerAd
 - Global exception handling (`GlobalExceptionHandler`) with standard error DTOs and unique-constraint detection
 - All **10 Tier 1 APIs** (Farmers: 5, Animals: 3, Vaccinations: 2)
 - Business rules **BR-1 to BR-7** and custom cross-field validator (`@ValidVaccinationDates`)
-- **116 automated tests** across service, controller, repository, and integration layers
+- **130 automated tests** across service, controller, repository, validation, and integration layers
 
 ## 19. Pending Features
 

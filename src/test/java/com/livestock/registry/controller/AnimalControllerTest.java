@@ -9,6 +9,7 @@ import com.livestock.registry.enums.Gender;
 import com.livestock.registry.enums.Species;
 import com.livestock.registry.exception.BusinessRuleException;
 import com.livestock.registry.exception.DuplicateResourceException;
+import com.livestock.registry.exception.InvalidPaginationException;
 import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.service.AnimalService;
 import org.junit.jupiter.api.Test;
@@ -418,5 +419,35 @@ class AnimalControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.fieldErrors[0].field").value("size"));
+    }
+
+    @Test
+    void listAnimals_withOffsetOverflow_returns400WithoutFieldErrors() throws Exception {
+        when(animalService.listAnimals(null, null, null, 107374183, 20))
+                .thenThrow(new InvalidPaginationException("Page offset (2147483660) exceeds maximum supported value (2147483647)"));
+
+        mockMvc.perform(get("/api/v1/animals")
+                        .param("page", "107374183")
+                        .param("size", "20"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Page offset (2147483660) exceeds maximum supported value (2147483647)"))
+                .andExpect(jsonPath("$.path").value("/api/v1/animals"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void listAnimals_withIntegerMaxValuePage_returns400WithoutFieldErrors() throws Exception {
+        when(animalService.listAnimals(null, null, null, Integer.MAX_VALUE, 1))
+                .thenThrow(new InvalidPaginationException("Page index must not exceed 2147483646"));
+
+        mockMvc.perform(get("/api/v1/animals")
+                        .param("page", "2147483647")
+                        .param("size", "1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Page index must not exceed 2147483646"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
     }
 }

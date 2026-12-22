@@ -14,6 +14,7 @@ import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.mapper.AnimalMapper;
 import com.livestock.registry.repository.AnimalRepository;
 import com.livestock.registry.repository.FarmerRepository;
+import com.livestock.registry.validation.PaginationValidator;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,6 +82,7 @@ public class AnimalService {
             int page,
             int size
     ) {
+        PaginationValidator.validate(page, size);
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
         Page<Animal> animalPage = animalRepository.findByFilters(species, status, farmerId, pageable);
         Page<AnimalResponse> responsePage = animalPage.map(animalMapper::toResponse);

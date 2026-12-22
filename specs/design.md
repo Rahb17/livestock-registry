@@ -29,7 +29,7 @@ flowchart LR
 | `enums` | Domain enums stored as strings: `FarmerStatus`, `AnimalStatus`, `Species`, `Gender`. |
 | `exception` | Custom runtime exceptions (`ResourceNotFoundException`, `DuplicateResourceException`, `BusinessRuleException`) and single `GlobalExceptionHandler`. |
 | `mapper` | Simple manual `@Component` mappers converting entities to response DTOs. |
-| `validation` | Custom Jakarta Bean Validation annotation (`ValidVaccinationDates`) and validator (`VaccinationDatesValidator`) enforcing `nextDueDate > vaccinationDate`. |
+| `validation` | Custom Jakarta Bean Validation annotation (`ValidVaccinationDates`), validator (`VaccinationDatesValidator`), and reusable `PaginationValidator` preventing JPA offset overflow and `Integer.MAX_VALUE` `last`-flag wrap-around. |
 
 ## 2. Database Entity-Relationship Diagram
 
@@ -130,6 +130,7 @@ Implemented in `GlobalExceptionHandler` (`@RestControllerAdvice`) returning `Api
 | `HttpMessageNotReadableException` (bad JSON, invalid enum/date) | `400 Bad Request` | No |
 | `MethodArgumentTypeMismatchException` (bad enum/number param) | `400 Bad Request` | No |
 | `MissingServletRequestParameterException` | `400 Bad Request` | No |
+| `InvalidPaginationException` | `400 Bad Request` | No |
 | `ResourceNotFoundException` / `NoResourceFoundException` | `404 Not Found` | No |
 | `HttpRequestMethodNotSupportedException` | `405 Method Not Allowed` (`Allow` header) | No |
 | `DuplicateResourceException` | `409 Conflict` | No |

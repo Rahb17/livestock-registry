@@ -57,7 +57,7 @@ NIL
 
 | Field | Type | Required | Validation Rules |
 |---|---|---|---|
-| `page` | `int` | No | Must be a valid integer `>= 0` (default: `0`) |
+| `page` | `int` | No | Must be a valid integer between `0` and `2147483646` (default: `0`); `(long) page * size` must not exceed `2147483647` |
 | `size` | `int` | No | Must be a valid integer between `1` and `100` (default: `20`) |
 | `status` | `FarmerStatus` | No | Must be `ACTIVE` or `INACTIVE` if provided |
 
@@ -109,5 +109,5 @@ NIL
 | Status Code | Reason / Condition | Error Response Payload Example |
 |---|---|---|
 | `400 Bad Request` | Invalid `page` or `size` value (e.g., `page=-1`, `size=0`, `size=101`) | `{"timestamp":"2026-12-22T10:15:00","status":400,"error":"Bad Request","message":"Validation failed","path":"/api/v1/farmers","fieldErrors":[{"field":"size","message":"must be greater than or equal to 1"}]}` |
-| `400 Bad Request` | Invalid `status` enum or non-numeric `page`/`size` | `{"timestamp":"2026-12-22T10:15:00","status":400,"error":"Bad Request","message":"Invalid value 'UNKNOWN' for parameter 'status'. Allowed values: ACTIVE, INACTIVE","path":"/api/v1/farmers"}` |
+| `400 Bad Request` | Invalid `status` enum, non-numeric `page`/`size`, `page > 2147483646`, or `page * size > 2147483647` | `{"timestamp":"2026-12-22T10:15:00","status":400,"error":"Bad Request","message":"Page offset (2147483660) exceeds maximum supported value (2147483647)","path":"/api/v1/farmers"}` |
 | `500 Internal Server Error` | Unexpected server error | `{"timestamp":"2026-12-22T10:15:00","status":500,"error":"Internal Server Error","message":"An unexpected internal server error occurred","path":"/api/v1/farmers"}` |

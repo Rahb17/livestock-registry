@@ -1,6 +1,6 @@
 # Livestock Registry Mini-Service — Requirements Specification
 
-> Source of truth: `1-Candidate-Brief-Livestock-Registry.md`
+> Source of truth: `doc/1-Candidate-Brief-Livestock-Registry.md`
 
 ## 1. Goal & Scope
 

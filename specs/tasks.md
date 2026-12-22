@@ -22,7 +22,7 @@
 ## API Implementation Checklist
 
 ### Farmers (Tier 1 & Tier 2)
-- [ ] `POST /api/v1/farmers` (`specs/farmers/create-farmer.md` — spec not created yet)
+- [x] `POST /api/v1/farmers` ([create-farmer.md](farmers/create-farmer.md))
 - [ ] `GET /api/v1/farmers/{id}` (`specs/farmers/get-farmer-by-id.md` — spec not created yet)
 - [ ] `GET /api/v1/farmers` (`specs/farmers/list-farmers.md` — spec not created yet)
 - [ ] `PUT /api/v1/farmers/{id}` (`specs/farmers/update-farmer.md` — spec not created yet)
@@ -43,7 +43,7 @@
 
 ## Business Rules Checklist
 
-- [ ] BR-1: Farmer mobile must be unique (`409`)
+- [x] BR-1: Farmer mobile must be unique (`409`) *(implemented for `POST /api/v1/farmers`; update check pending for `PUT /api/v1/farmers/{id}`)*
 - [ ] BR-2: Animal tag number must be unique (`409`)
 - [ ] BR-3: Animal can only be registered to an `ACTIVE` farmer (`422`)
 - [ ] BR-4: Vaccination date cannot be before animal's `dateOfBirth` (`422`)

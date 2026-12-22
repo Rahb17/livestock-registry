@@ -1,0 +1,40 @@
+package com.livestock.registry.service;
+
+import com.livestock.registry.dto.request.CreateFarmerRequest;
+import com.livestock.registry.dto.response.FarmerResponse;
+import com.livestock.registry.entity.Farmer;
+import com.livestock.registry.exception.DuplicateResourceException;
+import com.livestock.registry.mapper.FarmerMapper;
+import com.livestock.registry.repository.FarmerRepository;
+import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class FarmerService {
+
+    private static final Logger log = LoggerFactory.getLogger(FarmerService.class);
+
+    private final FarmerRepository farmerRepository;
+    private final FarmerMapper farmerMapper;
+
+    @Transactional
+    public FarmerResponse createFarmer(CreateFarmerRequest request) {
+        String mobile = request.getMobile();
+
+        // BR-1: Farmer mobile must be unique across all farmers
+        if (farmerRepository.existsByMobile(mobile)) {
+            log.warn("Attempted to register duplicate farmer mobile: {}", mobile);
+            throw new DuplicateResourceException("Farmer with mobile '" + mobile + "' already exists");
+        }
+
+        Farmer farmer = farmerMapper.toEntity(request);
+        Farmer savedFarmer = farmerRepository.save(farmer);
+
+        log.info("Created farmer with id={} and status={}", savedFarmer.getId(), savedFarmer.getStatus());
+        return farmerMapper.toResponse(savedFarmer);
+    }
+}

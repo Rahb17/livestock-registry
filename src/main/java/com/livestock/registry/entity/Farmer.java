@@ -39,7 +39,7 @@ public class Farmer {
     @Column(name = "mobile", nullable = false, length = 10)
     private String mobile;
 
-    @Column(name = "village", nullable = false, length = 100)
+    @Column(name = "village", nullable = false, columnDefinition = "TEXT")
     private String village;
 
     @Enumerated(EnumType.STRING)

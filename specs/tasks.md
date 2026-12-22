@@ -31,7 +31,7 @@
 
 ### Animals (Tier 1 & Tier 2)
 - [x] `POST /api/v1/animals` ([register-animal.md](animals/register-animal.md))
-- [ ] `GET /api/v1/animals/{id}` (`specs/animals/get-animal-by-id.md` — spec not created yet)
+- [x] `GET /api/v1/animals/{id}` ([get-animal-by-id.md](animals/get-animal-by-id.md))
 - [ ] `GET /api/v1/animals` (`specs/animals/list-animals.md` — spec not created yet)
 - [ ] `PATCH /api/v1/animals/{id}/status` (`specs/animals/update-animal-status.md` — Tier 2, spec not created yet)
 - [ ] `POST /api/v1/animals/{id}/transfer` (`specs/animals/transfer-animal.md` — Tier 2, spec not created yet)

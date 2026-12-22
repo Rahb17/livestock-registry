@@ -5,6 +5,7 @@ import com.livestock.registry.dto.response.AnimalResponse;
 import com.livestock.registry.dto.response.ApiErrorResponse;
 import com.livestock.registry.service.AnimalService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +16,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -157,5 +160,74 @@ public class AnimalController {
     ) {
         AnimalResponse response = animalService.registerAnimal(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Operation(
+            summary = "Get an animal by ID",
+            description = "Retrieves an animal record by unique identifier, regardless of status (ALIVE or DECEASED), including owning farmer details."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Animal retrieved successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = AnimalResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid (non-numeric) animal ID",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T12:20:00",
+                                              "status": 400,
+                                              "error": "Bad Request",
+                                              "message": "Invalid value 'abc' for parameter 'id'",
+                                              "path": "/api/v1/animals/abc"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Animal not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T12:20:00",
+                                              "status": 404,
+                                              "error": "Not Found",
+                                              "message": "Animal not found with id: 999",
+                                              "path": "/api/v1/animals/999"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Unexpected internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)
+                    )
+            )
+    })
+    @GetMapping("/{id}")
+    public ResponseEntity<AnimalResponse> getAnimalById(
+            @Parameter(description = "Unique animal identifier", example = "1")
+            @PathVariable Long id
+    ) {
+        AnimalResponse response = animalService.getAnimalById(id);
+        return ResponseEntity.ok(response);
     }
 }

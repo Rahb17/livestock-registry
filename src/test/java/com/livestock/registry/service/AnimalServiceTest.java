@@ -161,6 +161,61 @@ class AnimalServiceTest {
         verify(animalRepository, never()).save(any(Animal.class));
     }
 
+    @Test
+    void getAnimalById_whenAnimalIsAlive_returnsAnimalResponseWithFarmerDetails() {
+        Farmer farmer = buildFarmer(1L, "Rajan Nair", FarmerStatus.ACTIVE);
+        Animal animal = buildAnimal(10L, "001234567890", AnimalStatus.ALIVE, farmer);
+        when(animalRepository.findByIdWithFarmer(10L)).thenReturn(Optional.of(animal));
+
+        AnimalResponse response = animalService.getAnimalById(10L);
+
+        assertEquals(10L, response.getId());
+        assertEquals("001234567890", response.getTagNumber());
+        assertEquals(AnimalStatus.ALIVE, response.getStatus());
+        assertEquals(1L, response.getFarmerId());
+        assertEquals("Rajan Nair", response.getFarmerName());
+    }
+
+    @Test
+    void getAnimalById_whenAnimalIsDeceased_returnsAnimalResponse() {
+        Farmer farmer = buildFarmer(2L, "Meera Menon", FarmerStatus.INACTIVE);
+        Animal animal = buildAnimal(20L, "009999999999", AnimalStatus.DECEASED, farmer);
+        when(animalRepository.findByIdWithFarmer(20L)).thenReturn(Optional.of(animal));
+
+        AnimalResponse response = animalService.getAnimalById(20L);
+
+        assertEquals(20L, response.getId());
+        assertEquals(AnimalStatus.DECEASED, response.getStatus());
+        assertEquals(2L, response.getFarmerId());
+        assertEquals("Meera Menon", response.getFarmerName());
+    }
+
+    @Test
+    void getAnimalById_whenAnimalNotFound_throwsResourceNotFoundException() {
+        when(animalRepository.findByIdWithFarmer(999L)).thenReturn(Optional.empty());
+
+        ResourceNotFoundException ex = assertThrows(
+                ResourceNotFoundException.class,
+                () -> animalService.getAnimalById(999L)
+        );
+
+        assertEquals("Animal not found with id: 999", ex.getMessage());
+    }
+
+    private Animal buildAnimal(Long id, String tagNumber, AnimalStatus status, Farmer farmer) {
+        Animal animal = new Animal();
+        animal.setId(id);
+        animal.setTagNumber(tagNumber);
+        animal.setSpecies(Species.COW);
+        animal.setBreed("Vechur");
+        animal.setGender(Gender.FEMALE);
+        animal.setDateOfBirth(LocalDate.of(2024, 3, 15));
+        animal.setStatus(status);
+        animal.setFarmer(farmer);
+        animal.setCreatedAt(LocalDateTime.of(2026, 12, 22, 12, 10, 0));
+        return animal;
+    }
+
     private Farmer buildFarmer(Long id, String name, FarmerStatus status) {
         Farmer farmer = new Farmer();
         farmer.setId(id);

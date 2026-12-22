@@ -24,6 +24,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -245,6 +246,66 @@ class AnimalControllerTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.status").value(422))
                 .andExpect(jsonPath("$.message").value("Cannot register animal to inactive farmer with id: 2"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void getAnimalById_whenAlive_returns200WithFarmerDetails() throws Exception {
+        AnimalResponse response = new AnimalResponse(
+                1L, "001234567890", Species.COW, "Vechur", Gender.FEMALE,
+                LocalDate.of(2024, 3, 15), AnimalStatus.ALIVE, 1L, "Rajan Nair",
+                LocalDateTime.of(2026, 12, 22, 12, 10, 0)
+        );
+        when(animalService.getAnimalById(1L)).thenReturn(response);
+
+        mockMvc.perform(get("/api/v1/animals/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.tagNumber").value("001234567890"))
+                .andExpect(jsonPath("$.status").value("ALIVE"))
+                .andExpect(jsonPath("$.farmerId").value(1))
+                .andExpect(jsonPath("$.farmerName").value("Rajan Nair"));
+    }
+
+    @Test
+    void getAnimalById_whenDeceased_returns200Ok() throws Exception {
+        AnimalResponse response = new AnimalResponse(
+                2L, "009999999999", Species.GOAT, null, Gender.MALE,
+                LocalDate.of(2022, 6, 1), AnimalStatus.DECEASED, 2L, "Meera Menon",
+                LocalDateTime.of(2026, 12, 22, 12, 10, 0)
+        );
+        when(animalService.getAnimalById(2L)).thenReturn(response);
+
+        mockMvc.perform(get("/api/v1/animals/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(2))
+                .andExpect(jsonPath("$.status").value("DECEASED"))
+                .andExpect(jsonPath("$.farmerId").value(2))
+                .andExpect(jsonPath("$.farmerName").value("Meera Menon"));
+    }
+
+    @Test
+    void getAnimalById_whenAnimalNotFound_returns404WithoutFieldErrors() throws Exception {
+        when(animalService.getAnimalById(999L))
+                .thenThrow(new ResourceNotFoundException("Animal not found with id: 999"));
+
+        mockMvc.perform(get("/api/v1/animals/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Animal not found with id: 999"))
+                .andExpect(jsonPath("$.path").value("/api/v1/animals/999"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void getAnimalById_withNonNumericId_returns400WithoutFieldErrors() throws Exception {
+        mockMvc.perform(get("/api/v1/animals/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Invalid value 'abc' for parameter 'id'"))
+                .andExpect(jsonPath("$.path").value("/api/v1/animals/abc"))
                 .andExpect(jsonPath("$.fieldErrors").doesNotExist());
     }
 }

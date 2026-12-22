@@ -57,4 +57,12 @@ public class AnimalService {
                 savedAnimal.getId(), savedAnimal.getTagNumber(), farmer.getId());
         return animalMapper.toResponse(savedAnimal);
     }
+
+    @Transactional(readOnly = true)
+    public AnimalResponse getAnimalById(Long id) {
+        Animal animal = animalRepository.findByIdWithFarmer(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Animal not found with id: " + id));
+        log.debug("Retrieved animal id={} with status={}", animal.getId(), animal.getStatus());
+        return animalMapper.toResponse(animal);
+    }
 }

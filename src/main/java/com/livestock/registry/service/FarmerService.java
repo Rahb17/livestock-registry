@@ -2,7 +2,9 @@ package com.livestock.registry.service;
 
 import com.livestock.registry.dto.request.CreateFarmerRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
+import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.entity.Farmer;
+import com.livestock.registry.enums.FarmerStatus;
 import com.livestock.registry.exception.DuplicateResourceException;
 import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.mapper.FarmerMapper;
@@ -10,6 +12,10 @@ import com.livestock.registry.repository.FarmerRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,5 +51,20 @@ public class FarmerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Farmer not found with id: " + id));
         log.debug("Retrieved farmer with id={} and status={}", farmer.getId(), farmer.getStatus());
         return farmerMapper.toResponse(farmer);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<FarmerResponse> listFarmers(int page, int size, FarmerStatus status) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
+
+        Page<Farmer> farmerPage = (status == null)
+                ? farmerRepository.findAll(pageable)
+                : farmerRepository.findByStatus(status, pageable);
+
+        Page<FarmerResponse> responsePage = farmerPage.map(farmerMapper::toResponse);
+
+        log.debug("Listed farmers: page={}, size={}, status={}, returned={}, total={}",
+                page, size, status, responsePage.getNumberOfElements(), responsePage.getTotalElements());
+        return PageResponse.from(responsePage);
     }
 }

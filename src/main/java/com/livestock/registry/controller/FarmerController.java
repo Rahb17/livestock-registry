@@ -3,6 +3,8 @@ package com.livestock.registry.controller;
 import com.livestock.registry.dto.request.CreateFarmerRequest;
 import com.livestock.registry.dto.response.ApiErrorResponse;
 import com.livestock.registry.dto.response.FarmerResponse;
+import com.livestock.registry.dto.response.PageResponse;
+import com.livestock.registry.enums.FarmerStatus;
 import com.livestock.registry.service.FarmerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -13,6 +15,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -187,6 +192,58 @@ public class FarmerController {
             @PathVariable Long id
     ) {
         FarmerResponse response = farmerService.getFarmerById(id);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "List farmers",
+            description = "Retrieves a paginated list of farmers ordered by ID ascending, with optional status filter."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Paginated list of farmers returned (content may be empty)"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid pagination or status query parameter",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T10:15:00",
+                                              "status": 400,
+                                              "error": "Bad Request",
+                                              "message": "Invalid value 'UNKNOWN' for parameter 'status'. Allowed values: ACTIVE, INACTIVE",
+                                              "path": "/api/v1/farmers"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Unexpected internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)
+                    )
+            )
+    })
+    @GetMapping
+    public ResponseEntity<PageResponse<FarmerResponse>> listFarmers(
+            @Parameter(description = "Zero-based page index", example = "0")
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+
+            @Parameter(description = "Number of records per page (1-100)", example = "20")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+
+            @Parameter(description = "Optional farmer status filter", example = "ACTIVE")
+            @RequestParam(required = false) FarmerStatus status
+    ) {
+        PageResponse<FarmerResponse> response = farmerService.listFarmers(page, size, status);
         return ResponseEntity.ok(response);
     }
 }

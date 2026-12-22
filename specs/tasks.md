@@ -24,7 +24,7 @@
 ### Farmers (Tier 1 & Tier 2)
 - [x] `POST /api/v1/farmers` ([create-farmer.md](farmers/create-farmer.md))
 - [x] `GET /api/v1/farmers/{id}` ([get-farmer-by-id.md](farmers/get-farmer-by-id.md))
-- [ ] `GET /api/v1/farmers` (`specs/farmers/list-farmers.md` — spec not created yet)
+- [x] `GET /api/v1/farmers` ([list-farmers.md](farmers/list-farmers.md))
 - [ ] `PUT /api/v1/farmers/{id}` (`specs/farmers/update-farmer.md` — spec not created yet)
 - [ ] `PATCH /api/v1/farmers/{id}/status` (`specs/farmers/update-farmer-status.md` — spec not created yet)
 - [ ] `GET /api/v1/farmers/{id}/summary` (`specs/farmers/get-farmer-summary.md` — Tier 2, spec not created yet)

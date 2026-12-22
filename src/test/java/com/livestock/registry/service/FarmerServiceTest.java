@@ -2,6 +2,7 @@ package com.livestock.registry.service;
 
 import com.livestock.registry.dto.request.CreateFarmerRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
+import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.entity.Farmer;
 import com.livestock.registry.enums.FarmerStatus;
 import com.livestock.registry.exception.DuplicateResourceException;
@@ -14,13 +15,21 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -120,6 +129,63 @@ class FarmerServiceTest {
         );
 
         assertEquals("Farmer not found with id: 999", ex.getMessage());
+    }
+
+    @Test
+    void listFarmers_withoutStatus_callsFindAllSortedByIdAsc() {
+        Farmer f1 = buildFarmer(1L, "Rajan Nair", "9847123456", "Kottayam", FarmerStatus.ACTIVE);
+        Farmer f2 = buildFarmer(2L, "Meera Menon", "9895234567", "Thrissur", FarmerStatus.INACTIVE);
+        Pageable expectedPageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "id"));
+        Page<Farmer> page = new PageImpl<>(List.of(f1, f2), expectedPageable, 2);
+
+        when(farmerRepository.findAll(expectedPageable)).thenReturn(page);
+
+        PageResponse<FarmerResponse> response = farmerService.listFarmers(0, 20, null);
+
+        verify(farmerRepository).findAll(expectedPageable);
+        verify(farmerRepository, never()).findByStatus(any(), any());
+        assertEquals(2, response.getContent().size());
+        assertEquals(2, response.getTotalElements());
+        assertEquals(1, response.getTotalPages());
+        assertEquals(0, response.getNumber());
+        assertEquals(20, response.getSize());
+        assertTrue(response.isFirst());
+        assertTrue(response.isLast());
+    }
+
+    @Test
+    void listFarmers_withStatusFilter_callsFindByStatusSortedByIdAsc() {
+        Farmer f1 = buildFarmer(1L, "Rajan Nair", "9847123456", "Kottayam", FarmerStatus.ACTIVE);
+        Pageable expectedPageable = PageRequest.of(1, 5, Sort.by(Sort.Direction.ASC, "id"));
+        Page<Farmer> page = new PageImpl<>(List.of(f1), expectedPageable, 6);
+
+        when(farmerRepository.findByStatus(eq(FarmerStatus.ACTIVE), eq(expectedPageable))).thenReturn(page);
+
+        PageResponse<FarmerResponse> response = farmerService.listFarmers(1, 5, FarmerStatus.ACTIVE);
+
+        verify(farmerRepository).findByStatus(FarmerStatus.ACTIVE, expectedPageable);
+        verify(farmerRepository, never()).findAll(any(Pageable.class));
+        assertEquals(1, response.getContent().size());
+        assertEquals(FarmerStatus.ACTIVE, response.getContent().get(0).getStatus());
+        assertEquals(6, response.getTotalElements());
+        assertEquals(2, response.getTotalPages());
+        assertEquals(1, response.getNumber());
+        assertEquals(5, response.getSize());
+    }
+
+    @Test
+    void listFarmers_withNoMatches_returnsEmptyPageResponse() {
+        Pageable expectedPageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "id"));
+        Page<Farmer> emptyPage = new PageImpl<>(List.of(), expectedPageable, 0);
+
+        when(farmerRepository.findByStatus(FarmerStatus.INACTIVE, expectedPageable)).thenReturn(emptyPage);
+
+        PageResponse<FarmerResponse> response = farmerService.listFarmers(0, 20, FarmerStatus.INACTIVE);
+
+        assertTrue(response.getContent().isEmpty());
+        assertTrue(response.isEmpty());
+        assertEquals(0, response.getTotalElements());
+        assertEquals(0, response.getTotalPages());
     }
 
     private Farmer buildFarmer(Long id, String name, String mobile, String village, FarmerStatus status) {

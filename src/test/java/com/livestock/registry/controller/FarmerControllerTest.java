@@ -3,6 +3,7 @@ package com.livestock.registry.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.livestock.registry.dto.request.CreateFarmerRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
+import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.enums.FarmerStatus;
 import com.livestock.registry.exception.DuplicateResourceException;
 import com.livestock.registry.exception.ResourceNotFoundException;
@@ -15,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
@@ -225,6 +227,105 @@ class FarmerControllerTest {
                 .andExpect(jsonPath("$.error").value("Bad Request"))
                 .andExpect(jsonPath("$.message").value("Invalid value 'abc' for parameter 'id'"))
                 .andExpect(jsonPath("$.path").value("/api/v1/farmers/abc"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void listFarmers_withDefaultParams_returns200AndMetadata() throws Exception {
+        FarmerResponse f1 = new FarmerResponse(1L, "Rajan Nair", "9847123456", "Kottayam",
+                FarmerStatus.ACTIVE, LocalDateTime.of(2026, 12, 22, 9, 40, 15));
+        FarmerResponse f2 = new FarmerResponse(2L, "Meera Menon", "9895234567", "Thrissur",
+                FarmerStatus.INACTIVE, LocalDateTime.of(2026, 12, 22, 9, 41, 0));
+        PageResponse<FarmerResponse> pageResponse = new PageResponse<>(
+                List.of(f1, f2), 2, 1, 20, 0, 2, true, true, false
+        );
+        when(farmerService.listFarmers(0, 20, null)).thenReturn(pageResponse);
+
+        mockMvc.perform(get("/api/v1/farmers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[1].status").value("INACTIVE"))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.number").value(0))
+                .andExpect(jsonPath("$.numberOfElements").value(2))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.empty").value(false));
+    }
+
+    @Test
+    void listFarmers_withCustomPageSizeAndActiveFilter_returns200() throws Exception {
+        FarmerResponse f1 = new FarmerResponse(1L, "Rajan Nair", "9847123456", "Kottayam",
+                FarmerStatus.ACTIVE, LocalDateTime.of(2026, 12, 22, 9, 40, 15));
+        PageResponse<FarmerResponse> pageResponse = new PageResponse<>(
+                List.of(f1), 5, 3, 2, 1, 1, false, false, false
+        );
+        when(farmerService.listFarmers(1, 2, FarmerStatus.ACTIVE)).thenReturn(pageResponse);
+
+        mockMvc.perform(get("/api/v1/farmers")
+                        .param("page", "1")
+                        .param("size", "2")
+                        .param("status", "ACTIVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.number").value(1))
+                .andExpect(jsonPath("$.totalElements").value(5))
+                .andExpect(jsonPath("$.totalPages").value(3));
+    }
+
+    @Test
+    void listFarmers_withEmptyResult_returns200WithEmptyContent() throws Exception {
+        PageResponse<FarmerResponse> emptyResponse = new PageResponse<>(
+                List.of(), 0, 0, 20, 0, 0, true, true, true
+        );
+        when(farmerService.listFarmers(0, 20, FarmerStatus.INACTIVE)).thenReturn(emptyResponse);
+
+        mockMvc.perform(get("/api/v1/farmers").param("status", "INACTIVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.empty").value(true));
+    }
+
+    @Test
+    void listFarmers_withNegativePage_returns400WithFieldError() throws Exception {
+        mockMvc.perform(get("/api/v1/farmers").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("page"));
+    }
+
+    @Test
+    void listFarmers_withSizeZero_returns400WithFieldError() throws Exception {
+        mockMvc.perform(get("/api/v1/farmers").param("size", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("size"));
+    }
+
+    @Test
+    void listFarmers_withSizeAboveMax_returns400WithFieldError() throws Exception {
+        mockMvc.perform(get("/api/v1/farmers").param("size", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("size"));
+    }
+
+    @Test
+    void listFarmers_withInvalidStatus_returns400WithoutFieldErrors() throws Exception {
+        mockMvc.perform(get("/api/v1/farmers").param("status", "UNKNOWN"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid value 'UNKNOWN' for parameter 'status'. Allowed values: ACTIVE, INACTIVE"))
                 .andExpect(jsonPath("$.fieldErrors").doesNotExist());
     }
 }

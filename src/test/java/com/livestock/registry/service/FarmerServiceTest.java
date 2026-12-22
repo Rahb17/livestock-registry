@@ -2,13 +2,17 @@ package com.livestock.registry.service;
 
 import com.livestock.registry.dto.request.CreateFarmerRequest;
 import com.livestock.registry.dto.request.UpdateFarmerRequest;
+import com.livestock.registry.dto.request.UpdateFarmerStatusRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.entity.Farmer;
+import com.livestock.registry.enums.AnimalStatus;
 import com.livestock.registry.enums.FarmerStatus;
+import com.livestock.registry.exception.BusinessRuleException;
 import com.livestock.registry.exception.DuplicateResourceException;
 import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.mapper.FarmerMapper;
+import com.livestock.registry.repository.AnimalRepository;
 import com.livestock.registry.repository.FarmerRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,11 +45,14 @@ class FarmerServiceTest {
     @Mock
     private FarmerRepository farmerRepository;
 
+    @Mock
+    private AnimalRepository animalRepository;
+
     private FarmerService farmerService;
 
     @BeforeEach
     void setUp() {
-        farmerService = new FarmerService(farmerRepository, new FarmerMapper());
+        farmerService = new FarmerService(farmerRepository, animalRepository, new FarmerMapper());
     }
 
     @Test
@@ -254,6 +261,74 @@ class FarmerServiceTest {
 
         assertEquals("Farmer not found with id: 999", ex.getMessage());
         verify(farmerRepository, never()).existsByMobileAndIdNot(any(), any());
+    }
+
+    @Test
+    void updateFarmerStatus_toInactiveWithNoAliveAnimals_updatesStatusAndPreservesFields() {
+        Farmer farmer = buildFarmer(1L, "Rajan Nair", "9847123456", "Kottayam", FarmerStatus.ACTIVE);
+        LocalDateTime originalCreatedAt = farmer.getCreatedAt();
+        when(farmerRepository.findById(1L)).thenReturn(Optional.of(farmer));
+        when(animalRepository.existsByFarmerIdAndStatus(1L, AnimalStatus.ALIVE)).thenReturn(false);
+
+        FarmerResponse response = farmerService.updateFarmerStatus(1L, new UpdateFarmerStatusRequest(FarmerStatus.INACTIVE));
+
+        verify(farmerRepository, never()).save(any(Farmer.class));
+        assertEquals(1L, response.getId());
+        assertEquals("Rajan Nair", response.getName());
+        assertEquals("9847123456", response.getMobile());
+        assertEquals("Kottayam", response.getVillage());
+        assertEquals(FarmerStatus.INACTIVE, response.getStatus());
+        assertEquals(originalCreatedAt, response.getCreatedAt());
+    }
+
+    @Test
+    void updateFarmerStatus_toInactiveWithAliveAnimal_throwsBusinessRuleExceptionAndLeavesStatusUnchanged() {
+        Farmer farmer = buildFarmer(1L, "Rajan Nair", "9847123456", "Kottayam", FarmerStatus.ACTIVE);
+        when(farmerRepository.findById(1L)).thenReturn(Optional.of(farmer));
+        when(animalRepository.existsByFarmerIdAndStatus(1L, AnimalStatus.ALIVE)).thenReturn(true);
+
+        BusinessRuleException ex = assertThrows(
+                BusinessRuleException.class,
+                () -> farmerService.updateFarmerStatus(1L, new UpdateFarmerStatusRequest(FarmerStatus.INACTIVE))
+        );
+
+        assertEquals("Cannot deactivate farmer with id 1 because they own alive animals", ex.getMessage());
+        assertEquals(FarmerStatus.ACTIVE, farmer.getStatus());
+        verify(farmerRepository, never()).save(any(Farmer.class));
+    }
+
+    @Test
+    void updateFarmerStatus_toActive_reactivatesWithoutAnimalCheck() {
+        Farmer farmer = buildFarmer(2L, "Meera Menon", "9895234567", "Thrissur", FarmerStatus.INACTIVE);
+        when(farmerRepository.findById(2L)).thenReturn(Optional.of(farmer));
+
+        FarmerResponse response = farmerService.updateFarmerStatus(2L, new UpdateFarmerStatusRequest(FarmerStatus.ACTIVE));
+
+        assertEquals(FarmerStatus.ACTIVE, response.getStatus());
+        verify(animalRepository, never()).existsByFarmerIdAndStatus(any(), any());
+        verify(farmerRepository, never()).save(any(Farmer.class));
+    }
+
+    @Test
+    void updateFarmerStatus_repeatedStatusUpdate_isIdempotent() {
+        Farmer activeFarmer = buildFarmer(1L, "Rajan Nair", "9847123456", "Kottayam", FarmerStatus.ACTIVE);
+        when(farmerRepository.findById(1L)).thenReturn(Optional.of(activeFarmer));
+
+        FarmerResponse response = farmerService.updateFarmerStatus(1L, new UpdateFarmerStatusRequest(FarmerStatus.ACTIVE));
+        assertEquals(FarmerStatus.ACTIVE, response.getStatus());
+    }
+
+    @Test
+    void updateFarmerStatus_whenFarmerNotFound_throwsResourceNotFoundException() {
+        when(farmerRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ResourceNotFoundException ex = assertThrows(
+                ResourceNotFoundException.class,
+                () -> farmerService.updateFarmerStatus(999L, new UpdateFarmerStatusRequest(FarmerStatus.INACTIVE))
+        );
+
+        assertEquals("Farmer not found with id: 999", ex.getMessage());
+        verify(animalRepository, never()).existsByFarmerIdAndStatus(any(), any());
     }
 
     private Farmer buildFarmer(Long id, String name, String mobile, String village, FarmerStatus status) {

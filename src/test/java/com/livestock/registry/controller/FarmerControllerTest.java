@@ -3,9 +3,11 @@ package com.livestock.registry.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.livestock.registry.dto.request.CreateFarmerRequest;
 import com.livestock.registry.dto.request.UpdateFarmerRequest;
+import com.livestock.registry.dto.request.UpdateFarmerStatusRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.enums.FarmerStatus;
+import com.livestock.registry.exception.BusinessRuleException;
 import com.livestock.registry.exception.DuplicateResourceException;
 import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.service.FarmerService;
@@ -24,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -422,6 +425,79 @@ class FarmerControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("Invalid value 'abc' for parameter 'id'"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void updateFarmerStatus_toInactive_returns200Ok() throws Exception {
+        UpdateFarmerStatusRequest request = new UpdateFarmerStatusRequest(FarmerStatus.INACTIVE);
+        FarmerResponse response = new FarmerResponse(
+                1L, "Rajan Nair", "9847123456", "Kottayam",
+                FarmerStatus.INACTIVE, LocalDateTime.of(2026, 12, 22, 9, 40, 15)
+        );
+        when(farmerService.updateFarmerStatus(eq(1L), any(UpdateFarmerStatusRequest.class))).thenReturn(response);
+
+        mockMvc.perform(patch("/api/v1/farmers/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.status").value("INACTIVE"));
+    }
+
+    @Test
+    void updateFarmerStatus_withAliveAnimals_returns422WithoutFieldErrors() throws Exception {
+        UpdateFarmerStatusRequest request = new UpdateFarmerStatusRequest(FarmerStatus.INACTIVE);
+        when(farmerService.updateFarmerStatus(eq(1L), any(UpdateFarmerStatusRequest.class)))
+                .thenThrow(new BusinessRuleException("Cannot deactivate farmer with id 1 because they own alive animals"));
+
+        mockMvc.perform(patch("/api/v1/farmers/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.error").value("Unprocessable Entity"))
+                .andExpect(jsonPath("$.message").value("Cannot deactivate farmer with id 1 because they own alive animals"))
+                .andExpect(jsonPath("$.path").value("/api/v1/farmers/1/status"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void updateFarmerStatus_withMissingStatus_returns400WithFieldError() throws Exception {
+        mockMvc.perform(patch("/api/v1/farmers/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("status"))
+                .andExpect(jsonPath("$.fieldErrors[0].message").value("must not be null"));
+    }
+
+    @Test
+    void updateFarmerStatus_withInvalidEnum_returns400WithoutFieldErrors() throws Exception {
+        mockMvc.perform(patch("/api/v1/farmers/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"BLOCKED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid value 'BLOCKED' for field 'status'. Allowed values: ACTIVE, INACTIVE"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void updateFarmerStatus_whenFarmerNotFound_returns404WithoutFieldErrors() throws Exception {
+        UpdateFarmerStatusRequest request = new UpdateFarmerStatusRequest(FarmerStatus.INACTIVE);
+        when(farmerService.updateFarmerStatus(eq(999L), any(UpdateFarmerStatusRequest.class)))
+                .thenThrow(new ResourceNotFoundException("Farmer not found with id: 999"));
+
+        mockMvc.perform(patch("/api/v1/farmers/999/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Farmer not found with id: 999"))
+                .andExpect(jsonPath("$.path").value("/api/v1/farmers/999/status"))
                 .andExpect(jsonPath("$.fieldErrors").doesNotExist());
     }
 }

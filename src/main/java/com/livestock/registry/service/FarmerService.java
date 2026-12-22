@@ -2,13 +2,17 @@ package com.livestock.registry.service;
 
 import com.livestock.registry.dto.request.CreateFarmerRequest;
 import com.livestock.registry.dto.request.UpdateFarmerRequest;
+import com.livestock.registry.dto.request.UpdateFarmerStatusRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.entity.Farmer;
+import com.livestock.registry.enums.AnimalStatus;
 import com.livestock.registry.enums.FarmerStatus;
+import com.livestock.registry.exception.BusinessRuleException;
 import com.livestock.registry.exception.DuplicateResourceException;
 import com.livestock.registry.exception.ResourceNotFoundException;
 import com.livestock.registry.mapper.FarmerMapper;
+import com.livestock.registry.repository.AnimalRepository;
 import com.livestock.registry.repository.FarmerRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -27,6 +31,7 @@ public class FarmerService {
     private static final Logger log = LoggerFactory.getLogger(FarmerService.class);
 
     private final FarmerRepository farmerRepository;
+    private final AnimalRepository animalRepository;
     private final FarmerMapper farmerMapper;
 
     @Transactional
@@ -87,6 +92,29 @@ public class FarmerService {
         farmer.setVillage(request.getVillage());
 
         log.info("Updated farmer with id={}", farmer.getId());
+        return farmerMapper.toResponse(farmer);
+    }
+
+    @Transactional
+    public FarmerResponse updateFarmerStatus(Long id, UpdateFarmerStatusRequest request) {
+        Farmer farmer = farmerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Farmer not found with id: " + id));
+
+        FarmerStatus targetStatus = request.getStatus();
+
+        // BR-7: A farmer cannot be set to INACTIVE while owning any ALIVE animal
+        if (targetStatus == FarmerStatus.INACTIVE
+                && animalRepository.existsByFarmerIdAndStatus(id, AnimalStatus.ALIVE)) {
+            log.warn("Rejected deactivation for farmer id={} because they own alive animals", id);
+            throw new BusinessRuleException(
+                    "Cannot deactivate farmer with id " + id + " because they own alive animals"
+            );
+        }
+
+        // Rely on Hibernate dirty checking to flush the UPDATE on transaction commit
+        farmer.setStatus(targetStatus);
+
+        log.info("Updated status for farmer id={} to {}", farmer.getId(), farmer.getStatus());
         return farmerMapper.toResponse(farmer);
     }
 }

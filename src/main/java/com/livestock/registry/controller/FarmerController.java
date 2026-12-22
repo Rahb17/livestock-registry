@@ -2,6 +2,7 @@ package com.livestock.registry.controller;
 
 import com.livestock.registry.dto.request.CreateFarmerRequest;
 import com.livestock.registry.dto.request.UpdateFarmerRequest;
+import com.livestock.registry.dto.request.UpdateFarmerStatusRequest;
 import com.livestock.registry.dto.response.ApiErrorResponse;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.dto.response.PageResponse;
@@ -22,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -357,6 +359,109 @@ public class FarmerController {
             @Valid @RequestBody UpdateFarmerRequest request
     ) {
         FarmerResponse response = farmerService.updateFarmer(id, request);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Update farmer status",
+            description = "Updates a farmer's status between ACTIVE and INACTIVE. Farmers owning any ALIVE animal cannot be deactivated (BR-7)."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Farmer status updated successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = FarmerResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Missing/invalid status, invalid farmer ID, or malformed JSON",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T11:00:00",
+                                              "status": 400,
+                                              "error": "Bad Request",
+                                              "message": "Invalid value 'BLOCKED' for field 'status'. Allowed values: ACTIVE, INACTIVE",
+                                              "path": "/api/v1/farmers/1/status"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Farmer not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T11:00:00",
+                                              "status": 404,
+                                              "error": "Not Found",
+                                              "message": "Farmer not found with id: 999",
+                                              "path": "/api/v1/farmers/999/status"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "422",
+                    description = "Farmer owns one or more ALIVE animals (BR-7)",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T11:00:00",
+                                              "status": 422,
+                                              "error": "Unprocessable Entity",
+                                              "message": "Cannot deactivate farmer with id 1 because they own alive animals",
+                                              "path": "/api/v1/farmers/1/status"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Unexpected internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)
+                    )
+            )
+    })
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<FarmerResponse> updateFarmerStatus(
+            @Parameter(description = "Unique farmer identifier", example = "1")
+            @PathVariable Long id,
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "New farmer status",
+                    required = true,
+                    content = @Content(
+                            schema = @Schema(implementation = UpdateFarmerStatusRequest.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "status": "INACTIVE"
+                                            }
+                                            """
+                            )
+                    )
+            )
+            @Valid @RequestBody UpdateFarmerStatusRequest request
+    ) {
+        FarmerResponse response = farmerService.updateFarmerStatus(id, request);
         return ResponseEntity.ok(response);
     }
 }

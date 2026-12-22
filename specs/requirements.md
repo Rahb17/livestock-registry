@@ -152,7 +152,7 @@ API specification files are created **incrementally** inside `specs/farmers/`, `
 
 ## 10. Assumptions
 
-1. `village` and `administeredBy` max length set to `100` characters (not specified in brief).
+1. `village` and `administeredBy` have no maximum length restriction in the brief, so only `@NotBlank` is enforced and both columns use H2 `TEXT` to avoid artificial truncation.
 2. `GET /api/v1/farmers/{id}/summary` counts **all** animals owned by the farmer (both `ALIVE` and `DECEASED`).
 3. `GET /api/v1/vaccinations/due?withinDays=N` matches `nextDueDate` inclusively between `today` and `today.plusDays(N)` for `ALIVE` animals only, with `withinDays >= 0`.
 4. BR-6 compares `vaccineName` case-insensitively after trimming whitespace (e.g., `"FMD"` and `" fmd "` are treated as the same vaccine).

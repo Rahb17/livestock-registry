@@ -30,7 +30,7 @@
 - [ ] `GET /api/v1/farmers/{id}/summary` (`specs/farmers/get-farmer-summary.md` — Tier 2, spec not created yet)
 
 ### Animals (Tier 1 & Tier 2)
-- [ ] `POST /api/v1/animals` (`specs/animals/register-animal.md` — spec not created yet)
+- [x] `POST /api/v1/animals` ([register-animal.md](animals/register-animal.md))
 - [ ] `GET /api/v1/animals/{id}` (`specs/animals/get-animal-by-id.md` — spec not created yet)
 - [ ] `GET /api/v1/animals` (`specs/animals/list-animals.md` — spec not created yet)
 - [ ] `PATCH /api/v1/animals/{id}/status` (`specs/animals/update-animal-status.md` — Tier 2, spec not created yet)
@@ -44,8 +44,8 @@
 ## Business Rules Checklist
 
 - [x] BR-1: Farmer mobile must be unique (`409`)
-- [ ] BR-2: Animal tag number must be unique (`409`)
-- [ ] BR-3: Animal can only be registered to an `ACTIVE` farmer (`422`)
+- [x] BR-2: Animal tag number must be unique (`409`)
+- [x] BR-3: Animal can only be registered to an `ACTIVE` farmer (`422`)
 - [ ] BR-4: Vaccination date cannot be before animal's `dateOfBirth` (`422`)
 - [ ] BR-5: `DECEASED` animal cannot be vaccinated (`422`)
 - [ ] BR-6: Same vaccine cannot be given to same animal twice within 30 days (`422`, backdates + 30-day boundary tested)

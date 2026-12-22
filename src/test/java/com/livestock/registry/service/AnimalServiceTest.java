@@ -1,0 +1,173 @@
+package com.livestock.registry.service;
+
+import com.livestock.registry.dto.request.CreateAnimalRequest;
+import com.livestock.registry.dto.response.AnimalResponse;
+import com.livestock.registry.entity.Animal;
+import com.livestock.registry.entity.Farmer;
+import com.livestock.registry.enums.AnimalStatus;
+import com.livestock.registry.enums.FarmerStatus;
+import com.livestock.registry.enums.Gender;
+import com.livestock.registry.enums.Species;
+import com.livestock.registry.exception.BusinessRuleException;
+import com.livestock.registry.exception.DuplicateResourceException;
+import com.livestock.registry.exception.ResourceNotFoundException;
+import com.livestock.registry.mapper.AnimalMapper;
+import com.livestock.registry.repository.AnimalRepository;
+import com.livestock.registry.repository.FarmerRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AnimalServiceTest {
+
+    @Mock
+    private AnimalRepository animalRepository;
+
+    @Mock
+    private FarmerRepository farmerRepository;
+
+    private AnimalService animalService;
+
+    @BeforeEach
+    void setUp() {
+        animalService = new AnimalService(animalRepository, farmerRepository, new AnimalMapper());
+    }
+
+    @Test
+    void registerAnimal_withValidRequest_preservesLeadingZerosSetsAliveAndAttachesFarmer() {
+        Farmer farmer = buildFarmer(1L, "Rajan Nair", FarmerStatus.ACTIVE);
+        CreateAnimalRequest request = new CreateAnimalRequest(
+                "001234567890", Species.COW, "  Vechur  ", Gender.FEMALE, LocalDate.of(2024, 3, 15), 1L
+        );
+        LocalDateTime createdAt = LocalDateTime.of(2026, 12, 22, 12, 10, 0);
+
+        when(animalRepository.existsByTagNumber("001234567890")).thenReturn(false);
+        when(farmerRepository.findById(1L)).thenReturn(Optional.of(farmer));
+        when(animalRepository.save(any(Animal.class))).thenAnswer(invocation -> {
+            Animal animal = invocation.getArgument(0);
+            animal.setId(10L);
+            animal.setCreatedAt(createdAt);
+            return animal;
+        });
+
+        AnimalResponse response = animalService.registerAnimal(request);
+
+        ArgumentCaptor<Animal> captor = ArgumentCaptor.forClass(Animal.class);
+        verify(animalRepository).save(captor.capture());
+
+        Animal saved = captor.getValue();
+        assertEquals("001234567890", saved.getTagNumber());
+        assertEquals("Vechur", saved.getBreed());
+        assertEquals(AnimalStatus.ALIVE, saved.getStatus());
+        assertEquals(farmer, saved.getFarmer());
+
+        assertEquals(10L, response.getId());
+        assertEquals("001234567890", response.getTagNumber());
+        assertEquals(Species.COW, response.getSpecies());
+        assertEquals("Vechur", response.getBreed());
+        assertEquals(Gender.FEMALE, response.getGender());
+        assertEquals(AnimalStatus.ALIVE, response.getStatus());
+        assertEquals(1L, response.getFarmerId());
+        assertEquals("Rajan Nair", response.getFarmerName());
+        assertEquals(createdAt, response.getCreatedAt());
+    }
+
+    @Test
+    void registerAnimal_withBreedOmitted_savesNullBreed() {
+        Farmer farmer = buildFarmer(1L, "Rajan Nair", FarmerStatus.ACTIVE);
+        CreateAnimalRequest request = new CreateAnimalRequest(
+                "000000000042", Species.GOAT, null, Gender.MALE, LocalDate.of(2025, 1, 10), 1L
+        );
+
+        when(animalRepository.existsByTagNumber("000000000042")).thenReturn(false);
+        when(farmerRepository.findById(1L)).thenReturn(Optional.of(farmer));
+        when(animalRepository.save(any(Animal.class))).thenAnswer(invocation -> {
+            Animal animal = invocation.getArgument(0);
+            animal.setId(11L);
+            return animal;
+        });
+
+        AnimalResponse response = animalService.registerAnimal(request);
+
+        assertNull(response.getBreed());
+        assertEquals(AnimalStatus.ALIVE, response.getStatus());
+    }
+
+    @Test
+    void registerAnimal_withDuplicateTagNumber_throwsDuplicateResourceException() {
+        CreateAnimalRequest request = new CreateAnimalRequest(
+                "001234567890", Species.COW, "Vechur", Gender.FEMALE, LocalDate.of(2024, 3, 15), 1L
+        );
+        when(animalRepository.existsByTagNumber("001234567890")).thenReturn(true);
+
+        DuplicateResourceException ex = assertThrows(
+                DuplicateResourceException.class,
+                () -> animalService.registerAnimal(request)
+        );
+
+        assertEquals("Animal with tagNumber '001234567890' already exists", ex.getMessage());
+        verify(farmerRepository, never()).findById(any());
+        verify(animalRepository, never()).save(any(Animal.class));
+    }
+
+    @Test
+    void registerAnimal_whenFarmerNotFound_throwsResourceNotFoundException() {
+        CreateAnimalRequest request = new CreateAnimalRequest(
+                "001234567890", Species.COW, "Vechur", Gender.FEMALE, LocalDate.of(2024, 3, 15), 999L
+        );
+        when(animalRepository.existsByTagNumber("001234567890")).thenReturn(false);
+        when(farmerRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ResourceNotFoundException ex = assertThrows(
+                ResourceNotFoundException.class,
+                () -> animalService.registerAnimal(request)
+        );
+
+        assertEquals("Farmer not found with id: 999", ex.getMessage());
+        verify(animalRepository, never()).save(any(Animal.class));
+    }
+
+    @Test
+    void registerAnimal_whenFarmerIsInactive_throwsBusinessRuleException() {
+        Farmer inactiveFarmer = buildFarmer(2L, "Meera Menon", FarmerStatus.INACTIVE);
+        CreateAnimalRequest request = new CreateAnimalRequest(
+                "001234567890", Species.COW, "Vechur", Gender.FEMALE, LocalDate.of(2024, 3, 15), 2L
+        );
+        when(animalRepository.existsByTagNumber("001234567890")).thenReturn(false);
+        when(farmerRepository.findById(2L)).thenReturn(Optional.of(inactiveFarmer));
+
+        BusinessRuleException ex = assertThrows(
+                BusinessRuleException.class,
+                () -> animalService.registerAnimal(request)
+        );
+
+        assertEquals("Cannot register animal to inactive farmer with id: 2", ex.getMessage());
+        verify(animalRepository, never()).save(any(Animal.class));
+    }
+
+    private Farmer buildFarmer(Long id, String name, FarmerStatus status) {
+        Farmer farmer = new Farmer();
+        farmer.setId(id);
+        farmer.setName(name);
+        farmer.setMobile("9847123456");
+        farmer.setVillage("Kottayam");
+        farmer.setStatus(status);
+        return farmer;
+    }
+}

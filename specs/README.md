@@ -15,7 +15,7 @@ This directory holds the API contract specifications and core design documents f
 | Module | Description | APIs |
 |---|---|---|
 | [Farmers](farmers/README.md) | Farmer registration, retrieval, listing, updates, status management, and animal summary | 5 specified / 1 pending |
-| [Animals](animals/README.md) | Animal registration, retrieval, listing, status updates, and ownership transfer | 0 specified / 5 pending |
+| [Animals](animals/README.md) | Animal registration, retrieval, listing, status updates, and ownership transfer | 1 specified / 4 pending |
 | [Vaccinations](vaccinations/README.md) | Vaccination recording, history retrieval, and upcoming due alerts | 0 specified / 3 pending |
 
 > Source of truth: [Candidate Brief](../doc/1-Candidate-Brief-Livestock-Registry.md)

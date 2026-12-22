@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface AnimalRepository extends JpaRepository<Animal, Long> {
 
     boolean existsByFarmerIdAndStatus(Long farmerId, AnimalStatus status);
+
+    boolean existsByTagNumber(String tagNumber);
 }

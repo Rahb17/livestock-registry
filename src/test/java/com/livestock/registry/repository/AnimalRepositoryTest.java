@@ -13,7 +13,9 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 
 import java.time.LocalDate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
@@ -41,6 +43,30 @@ class AnimalRepositoryTest {
         assertFalse(animalRepository.existsByFarmerIdAndStatus(farmerDeceasedOnly.getId(), AnimalStatus.ALIVE));
         assertTrue(animalRepository.existsByFarmerIdAndStatus(farmerDeceasedOnly.getId(), AnimalStatus.DECEASED));
         assertTrue(animalRepository.existsByFarmerIdAndStatus(farmerMixed.getId(), AnimalStatus.ALIVE));
+    }
+
+    @Test
+    void saveAnimal_persistsLeadingZerosDefaultAliveStatusAndFarmerForeignKey() {
+        Farmer farmer = persistFarmer("Rajan Nair", "9847123456", "Kottayam");
+
+        Animal animal = new Animal();
+        animal.setTagNumber("001234567890");
+        animal.setSpecies(Species.COW);
+        animal.setBreed("Vechur");
+        animal.setGender(Gender.FEMALE);
+        animal.setDateOfBirth(LocalDate.of(2024, 3, 15));
+        animal.setFarmer(farmer);
+
+        Animal saved = animalRepository.saveAndFlush(animal);
+        entityManager.clear();
+
+        Animal reloaded = animalRepository.findById(saved.getId()).orElseThrow();
+        assertEquals("001234567890", reloaded.getTagNumber());
+        assertEquals(AnimalStatus.ALIVE, reloaded.getStatus());
+        assertNotNull(reloaded.getCreatedAt());
+        assertEquals(farmer.getId(), reloaded.getFarmer().getId());
+        assertTrue(animalRepository.existsByTagNumber("001234567890"));
+        assertFalse(animalRepository.existsByTagNumber("999999999999"));
     }
 
     private Farmer persistFarmer(String name, String mobile, String village) {

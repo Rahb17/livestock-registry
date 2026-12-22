@@ -4,7 +4,8 @@ REST backend service built with Java 21 and Spring Boot 3 for tracking **farmers
 
 ## Assumptions
 
-- **Pagination defaults and cap:** `GET /api/v1/farmers` defaults to `page=0` and `size=20`, sorted by `id` ascending. Maximum page size is capped at `100` as a performance safeguard.
+- **Pagination defaults and cap:** `GET /api/v1/farmers` and `GET /api/v1/animals` default to `page=0` and `size=20`, sorted by `id` ascending. Maximum page size is capped at `100` as a performance safeguard.
+- **Animal `farmerId` filter with no matches:** `GET /api/v1/animals?farmerId=999` returns `200 OK` with an empty `content` page (no extra existence query error).
 - **Full-update `PUT` semantics:** `PUT /api/v1/farmers/{id}` is treated as a full update of the three editable fields (`name`, `mobile`, `village`). `id`, `status`, and `createdAt` are preserved unchanged. Status changes are handled separately via `PATCH /api/v1/farmers/{id}/status`.
 - **Unrestricted `village` length:** The assessment does not specify a max length for `village`, so only `@NotBlank` is enforced and the column uses H2 `TEXT` to avoid artificial truncation.
 - **Pre-validation trimming:** Leading and trailing whitespace is trimmed from `name` and `village` before Jakarta Bean Validation runs.

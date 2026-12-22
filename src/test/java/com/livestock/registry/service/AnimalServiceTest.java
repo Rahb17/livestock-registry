@@ -2,6 +2,7 @@ package com.livestock.registry.service;
 
 import com.livestock.registry.dto.request.CreateAnimalRequest;
 import com.livestock.registry.dto.response.AnimalResponse;
+import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.entity.Animal;
 import com.livestock.registry.entity.Farmer;
 import com.livestock.registry.enums.AnimalStatus;
@@ -20,14 +21,21 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -200,6 +208,41 @@ class AnimalServiceTest {
         );
 
         assertEquals("Animal not found with id: 999", ex.getMessage());
+    }
+
+    @Test
+    void listAnimals_withFilters_callsFindByFiltersSortedByIdAsc() {
+        Farmer farmer = buildFarmer(1L, "Rajan Nair", FarmerStatus.ACTIVE);
+        Animal animal = buildAnimal(10L, "001234567890", AnimalStatus.ALIVE, farmer);
+        Pageable expectedPageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "id"));
+        Page<Animal> page = new PageImpl<>(List.of(animal), expectedPageable, 1);
+
+        when(animalRepository.findByFilters(Species.COW, AnimalStatus.ALIVE, 1L, expectedPageable))
+                .thenReturn(page);
+
+        PageResponse<AnimalResponse> response = animalService.listAnimals(
+                Species.COW, AnimalStatus.ALIVE, 1L, 0, 10
+        );
+
+        verify(animalRepository).findByFilters(Species.COW, AnimalStatus.ALIVE, 1L, expectedPageable);
+        assertEquals(1, response.getContent().size());
+        assertEquals(1L, response.getContent().get(0).getFarmerId());
+        assertEquals("Rajan Nair", response.getContent().get(0).getFarmerName());
+        assertEquals(1, response.getTotalElements());
+        assertEquals(1, response.getTotalPages());
+    }
+
+    @Test
+    void listAnimals_withNoMatches_returnsEmptyPageResponse() {
+        Pageable expectedPageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "id"));
+        when(animalRepository.findByFilters(null, null, 999L, expectedPageable))
+                .thenReturn(new PageImpl<>(List.of(), expectedPageable, 0));
+
+        PageResponse<AnimalResponse> response = animalService.listAnimals(null, null, 999L, 0, 20);
+
+        assertTrue(response.isEmpty());
+        assertEquals(0, response.getTotalElements());
+        assertEquals(0, response.getTotalPages());
     }
 
     private Animal buildAnimal(Long id, String tagNumber, AnimalStatus status, Farmer farmer) {

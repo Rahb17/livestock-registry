@@ -10,6 +10,6 @@ API specifications for registering, viewing, filtering, updating status, and tra
 |---|---|---|
 | `POST` | `/api/v1/animals` | [register-animal.md](register-animal.md) |
 | `GET` | `/api/v1/animals/{id}` | [get-animal-by-id.md](get-animal-by-id.md) |
-| `GET` | `/api/v1/animals` | Pending |
+| `GET` | `/api/v1/animals` | [list-animals.md](list-animals.md) |
 | `PATCH` | `/api/v1/animals/{id}/status` | Pending *(Tier 2)* |
 | `POST` | `/api/v1/animals/{id}/transfer` | Pending *(Tier 2)* |

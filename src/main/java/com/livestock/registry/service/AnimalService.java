@@ -2,9 +2,12 @@ package com.livestock.registry.service;
 
 import com.livestock.registry.dto.request.CreateAnimalRequest;
 import com.livestock.registry.dto.response.AnimalResponse;
+import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.entity.Animal;
 import com.livestock.registry.entity.Farmer;
+import com.livestock.registry.enums.AnimalStatus;
 import com.livestock.registry.enums.FarmerStatus;
+import com.livestock.registry.enums.Species;
 import com.livestock.registry.exception.BusinessRuleException;
 import com.livestock.registry.exception.DuplicateResourceException;
 import com.livestock.registry.exception.ResourceNotFoundException;
@@ -14,6 +17,10 @@ import com.livestock.registry.repository.FarmerRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,5 +71,23 @@ public class AnimalService {
                 .orElseThrow(() -> new ResourceNotFoundException("Animal not found with id: " + id));
         log.debug("Retrieved animal id={} with status={}", animal.getId(), animal.getStatus());
         return animalMapper.toResponse(animal);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AnimalResponse> listAnimals(
+            Species species,
+            AnimalStatus status,
+            Long farmerId,
+            int page,
+            int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
+        Page<Animal> animalPage = animalRepository.findByFilters(species, status, farmerId, pageable);
+        Page<AnimalResponse> responsePage = animalPage.map(animalMapper::toResponse);
+
+        log.debug("Listed animals: species={}, status={}, farmerId={}, page={}, size={}, returned={}, total={}",
+                species, status, farmerId, page, size,
+                responsePage.getNumberOfElements(), responsePage.getTotalElements());
+        return PageResponse.from(responsePage);
     }
 }

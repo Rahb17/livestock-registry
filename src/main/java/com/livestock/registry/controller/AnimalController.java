@@ -3,6 +3,9 @@ package com.livestock.registry.controller;
 import com.livestock.registry.dto.request.CreateAnimalRequest;
 import com.livestock.registry.dto.response.AnimalResponse;
 import com.livestock.registry.dto.response.ApiErrorResponse;
+import com.livestock.registry.dto.response.PageResponse;
+import com.livestock.registry.enums.AnimalStatus;
+import com.livestock.registry.enums.Species;
 import com.livestock.registry.service.AnimalService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -13,6 +16,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +26,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -228,6 +234,64 @@ public class AnimalController {
             @PathVariable Long id
     ) {
         AnimalResponse response = animalService.getAnimalById(id);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "List animals",
+            description = "Retrieves a paginated list of animals ordered by ID ascending, with optional species, status, and farmerId filters."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Paginated list of animals returned (content may be empty)"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid filter or pagination query parameter",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T12:30:00",
+                                              "status": 400,
+                                              "error": "Bad Request",
+                                              "message": "Invalid value 'DOG' for parameter 'species'. Allowed values: COW, BUFFALO, GOAT, SHEEP, PIG",
+                                              "path": "/api/v1/animals"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Unexpected internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)
+                    )
+            )
+    })
+    @GetMapping
+    public ResponseEntity<PageResponse<AnimalResponse>> listAnimals(
+            @Parameter(description = "Optional species filter", example = "COW")
+            @RequestParam(required = false) Species species,
+
+            @Parameter(description = "Optional status filter", example = "ALIVE")
+            @RequestParam(required = false) AnimalStatus status,
+
+            @Parameter(description = "Optional owning farmer ID filter", example = "1")
+            @RequestParam(required = false) Long farmerId,
+
+            @Parameter(description = "Zero-based page index", example = "0")
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+
+            @Parameter(description = "Number of records per page (1-100)", example = "20")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
+    ) {
+        PageResponse<AnimalResponse> response = animalService.listAnimals(species, status, farmerId, page, size);
         return ResponseEntity.ok(response);
     }
 }

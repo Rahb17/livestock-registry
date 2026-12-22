@@ -3,6 +3,7 @@ package com.livestock.registry.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.livestock.registry.dto.request.CreateAnimalRequest;
 import com.livestock.registry.dto.response.AnimalResponse;
+import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.enums.AnimalStatus;
 import com.livestock.registry.enums.Gender;
 import com.livestock.registry.enums.Species;
@@ -19,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.nullValue;
@@ -307,5 +309,114 @@ class AnimalControllerTest {
                 .andExpect(jsonPath("$.message").value("Invalid value 'abc' for parameter 'id'"))
                 .andExpect(jsonPath("$.path").value("/api/v1/animals/abc"))
                 .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void listAnimals_withoutFilters_returns200WithDefaultsAndMetadata() throws Exception {
+        AnimalResponse a1 = new AnimalResponse(
+                1L, "001234567890", Species.COW, "Vechur", Gender.FEMALE,
+                LocalDate.of(2024, 3, 15), AnimalStatus.ALIVE, 1L, "Rajan Nair",
+                LocalDateTime.of(2026, 12, 22, 12, 10, 0)
+        );
+        PageResponse<AnimalResponse> pageResponse = new PageResponse<>(
+                List.of(a1), 1, 1, 20, 0, 1, true, true, false
+        );
+        when(animalService.listAnimals(null, null, null, 0, 20)).thenReturn(pageResponse);
+
+        mockMvc.perform(get("/api/v1/animals"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].farmerId").value(1))
+                .andExpect(jsonPath("$.content[0].farmerName").value("Rajan Nair"))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.number").value(0));
+    }
+
+    @Test
+    void listAnimals_withCombinedFilters_returns200Ok() throws Exception {
+        AnimalResponse a1 = new AnimalResponse(
+                1L, "001234567890", Species.COW, "Vechur", Gender.FEMALE,
+                LocalDate.of(2024, 3, 15), AnimalStatus.ALIVE, 1L, "Rajan Nair",
+                LocalDateTime.of(2026, 12, 22, 12, 10, 0)
+        );
+        PageResponse<AnimalResponse> pageResponse = new PageResponse<>(
+                List.of(a1), 3, 2, 2, 0, 1, true, false, false
+        );
+        when(animalService.listAnimals(Species.COW, AnimalStatus.ALIVE, 1L, 0, 2)).thenReturn(pageResponse);
+
+        mockMvc.perform(get("/api/v1/animals")
+                        .param("species", "COW")
+                        .param("status", "ALIVE")
+                        .param("farmerId", "1")
+                        .param("page", "0")
+                        .param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].species").value("COW"))
+                .andExpect(jsonPath("$.content[0].status").value("ALIVE"))
+                .andExpect(jsonPath("$.content[0].farmerId").value(1))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2));
+    }
+
+    @Test
+    void listAnimals_withNonexistentFarmerId_returns200EmptyPage() throws Exception {
+        PageResponse<AnimalResponse> empty = new PageResponse<>(
+                List.of(), 0, 0, 20, 0, 0, true, true, true
+        );
+        when(animalService.listAnimals(null, null, 999L, 0, 20)).thenReturn(empty);
+
+        mockMvc.perform(get("/api/v1/animals").param("farmerId", "999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.empty").value(true));
+    }
+
+    @Test
+    void listAnimals_withInvalidSpecies_returns400WithoutFieldErrors() throws Exception {
+        mockMvc.perform(get("/api/v1/animals").param("species", "DOG"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid value 'DOG' for parameter 'species'. Allowed values: COW, BUFFALO, GOAT, SHEEP, PIG"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void listAnimals_withInvalidStatus_returns400WithoutFieldErrors() throws Exception {
+        mockMvc.perform(get("/api/v1/animals").param("status", "SOLD"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid value 'SOLD' for parameter 'status'. Allowed values: ALIVE, DECEASED"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void listAnimals_withInvalidFarmerId_returns400WithoutFieldErrors() throws Exception {
+        mockMvc.perform(get("/api/v1/animals").param("farmerId", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid value 'abc' for parameter 'farmerId'"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void listAnimals_withInvalidPagination_returns400WithFieldError() throws Exception {
+        mockMvc.perform(get("/api/v1/animals").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("page"));
+
+        mockMvc.perform(get("/api/v1/animals").param("size", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("size"));
+
+        mockMvc.perform(get("/api/v1/animals").param("size", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("size"));
     }
 }

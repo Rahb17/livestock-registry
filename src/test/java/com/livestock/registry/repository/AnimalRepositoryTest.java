@@ -11,6 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -85,6 +89,70 @@ class AnimalRepositoryTest {
         assertEquals(farmer.getId(), found.get().getFarmer().getId());
 
         assertTrue(animalRepository.findByIdWithFarmer(999L).isEmpty());
+    }
+
+    @Test
+    void findByFilters_filtersPaginatesAndInitializesFarmersWithoutNPlusOne() {
+        Farmer rajan = persistFarmer("Rajan Nair", "9847111111", "Kottayam");
+        Farmer meera = persistFarmer("Meera Menon", "9847222222", "Thrissur");
+
+        Animal a1 = persistAnimal("000000000101", Species.COW, AnimalStatus.ALIVE, rajan);
+        Animal a2 = persistAnimal("000000000102", Species.GOAT, AnimalStatus.ALIVE, rajan);
+        Animal a3 = persistAnimal("000000000103", Species.COW, AnimalStatus.DECEASED, rajan);
+        Animal a4 = persistAnimal("000000000104", Species.COW, AnimalStatus.ALIVE, meera);
+        Animal a5 = persistAnimal("000000000105", Species.BUFFALO, AnimalStatus.ALIVE, meera);
+        entityManager.flush();
+        entityManager.clear();
+
+        Pageable page0Size2 = PageRequest.of(0, 2, Sort.by(Sort.Direction.ASC, "id"));
+
+        // 1. No filters, paginated & sorted by ID ascending, farmer eagerly initialized via JOIN FETCH
+        Page<Animal> allPage0 = animalRepository.findByFilters(null, null, null, page0Size2);
+        assertEquals(2, allPage0.getContent().size());
+        assertEquals(5, allPage0.getTotalElements());
+        assertEquals(3, allPage0.getTotalPages());
+        assertEquals(a1.getId(), allPage0.getContent().get(0).getId());
+        assertEquals(a2.getId(), allPage0.getContent().get(1).getId());
+        assertTrue(Persistence.getPersistenceUtil().isLoaded(allPage0.getContent().get(0).getFarmer()));
+        assertTrue(Persistence.getPersistenceUtil().isLoaded(allPage0.getContent().get(1).getFarmer()));
+
+        Pageable defaultPage = PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "id"));
+
+        // 2. Filter by species
+        Page<Animal> cows = animalRepository.findByFilters(Species.COW, null, null, defaultPage);
+        assertEquals(3, cows.getTotalElements());
+        assertEquals(a1.getId(), cows.getContent().get(0).getId());
+        assertEquals(a3.getId(), cows.getContent().get(1).getId());
+        assertEquals(a4.getId(), cows.getContent().get(2).getId());
+
+        // 3. Filter by status
+        Page<Animal> deceased = animalRepository.findByFilters(null, AnimalStatus.DECEASED, null, defaultPage);
+        assertEquals(1, deceased.getTotalElements());
+        assertEquals(a3.getId(), deceased.getContent().get(0).getId());
+
+        // 4. Filter by farmerId
+        Page<Animal> meeraAnimals = animalRepository.findByFilters(null, null, meera.getId(), defaultPage);
+        assertEquals(2, meeraAnimals.getTotalElements());
+        assertEquals(a4.getId(), meeraAnimals.getContent().get(0).getId());
+        assertEquals(a5.getId(), meeraAnimals.getContent().get(1).getId());
+
+        // 5. Combined filters (species + status + farmerId)
+        Page<Animal> combined = animalRepository.findByFilters(
+                Species.COW, AnimalStatus.ALIVE, rajan.getId(), defaultPage
+        );
+        assertEquals(1, combined.getTotalElements());
+        assertEquals(a1.getId(), combined.getContent().get(0).getId());
+        assertEquals("Rajan Nair", combined.getContent().get(0).getFarmer().getName());
+
+        // 6. Nonexistent farmerId returns empty page
+        Page<Animal> missingFarmer = animalRepository.findByFilters(null, null, 999L, defaultPage);
+        assertTrue(missingFarmer.isEmpty());
+        assertEquals(0, missingFarmer.getTotalElements());
+
+        // 7. Unmatched filter combination returns empty page
+        Page<Animal> noMatches = animalRepository.findByFilters(Species.PIG, null, null, defaultPage);
+        assertTrue(noMatches.isEmpty());
+        assertEquals(0, noMatches.getTotalElements());
     }
 
     private Farmer persistFarmer(String name, String mobile, String village) {

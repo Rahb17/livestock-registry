@@ -8,6 +8,6 @@ API specifications for recording animal vaccinations, viewing vaccination histor
 
 | HTTP Method | Endpoint | Specification |
 |---|---|---|
-| `POST` | `/api/v1/animals/{id}/vaccinations` | Pending |
+| `POST` | `/api/v1/animals/{id}/vaccinations` | [record-vaccination.md](record-vaccination.md) |
 | `GET` | `/api/v1/animals/{id}/vaccinations` | Pending |
 | `GET` | `/api/v1/vaccinations/due` | Pending *(Tier 2)* |

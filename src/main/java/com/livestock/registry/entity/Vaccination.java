@@ -44,6 +44,6 @@ public class Vaccination {
     @Column(name = "next_due_date")
     private LocalDate nextDueDate;
 
-    @Column(name = "administered_by", nullable = false, length = 100)
+    @Column(name = "administered_by", nullable = false, columnDefinition = "TEXT")
     private String administeredBy;
 }

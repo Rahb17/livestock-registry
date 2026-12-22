@@ -37,7 +37,7 @@
 - [ ] `POST /api/v1/animals/{id}/transfer` (`specs/animals/transfer-animal.md` — Tier 2, spec not created yet)
 
 ### Vaccinations (Tier 1 & Tier 2)
-- [ ] `POST /api/v1/animals/{id}/vaccinations` (`specs/vaccinations/record-vaccination.md` — spec not created yet)
+- [x] `POST /api/v1/animals/{id}/vaccinations` ([record-vaccination.md](vaccinations/record-vaccination.md))
 - [ ] `GET /api/v1/animals/{id}/vaccinations` (`specs/vaccinations/get-vaccination-history.md` — spec not created yet)
 - [ ] `GET /api/v1/vaccinations/due` (`specs/vaccinations/get-due-vaccinations.md` — Tier 2, spec not created yet)
 
@@ -46,9 +46,9 @@
 - [x] BR-1: Farmer mobile must be unique (`409`)
 - [x] BR-2: Animal tag number must be unique (`409`)
 - [x] BR-3: Animal can only be registered to an `ACTIVE` farmer (`422`)
-- [ ] BR-4: Vaccination date cannot be before animal's `dateOfBirth` (`422`)
-- [ ] BR-5: `DECEASED` animal cannot be vaccinated (`422`)
-- [ ] BR-6: Same vaccine cannot be given to same animal twice within 30 days (`422`, backdates + 30-day boundary tested)
+- [x] BR-4: Vaccination date cannot be before animal's `dateOfBirth` (`422`)
+- [x] BR-5: `DECEASED` animal cannot be vaccinated (`422`)
+- [x] BR-6: Same vaccine cannot be given to same animal twice within 30 days (`422`, backdates + 30-day boundary tested)
 - [x] BR-7: Farmer owning `ALIVE` animals cannot become `INACTIVE` (`422`)
 - [ ] BR-8: `DECEASED` animal cannot return to `ALIVE` (`422`)
 - [ ] BR-9: Animal transfer requires different `ACTIVE` target farmer and `ALIVE` animal (`422`)

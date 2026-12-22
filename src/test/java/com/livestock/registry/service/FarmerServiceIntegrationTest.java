@@ -21,7 +21,6 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -51,7 +50,8 @@ class FarmerServiceIntegrationTest {
                 new CreateFarmerRequest("Rajan Nair", "9847123456", "Kottayam")
         );
         Long farmerId = created.getId();
-        LocalDateTime originalCreatedAt = created.getCreatedAt();
+        // Reload from H2 so originalCreatedAt matches the DB timestamp(6) precision across all OS/JVMs
+        LocalDateTime originalCreatedAt = farmerRepository.findById(farmerId).orElseThrow().getCreatedAt();
 
         FarmerResponse updated = farmerService.updateFarmer(
                 farmerId,
@@ -68,10 +68,7 @@ class FarmerServiceIntegrationTest {
         assertEquals("9847123456", reloaded.getMobile());
         assertEquals("Pala", reloaded.getVillage());
         assertEquals(FarmerStatus.ACTIVE, reloaded.getStatus());
-        assertEquals(
-                originalCreatedAt.truncatedTo(ChronoUnit.MICROS),
-                reloaded.getCreatedAt().truncatedTo(ChronoUnit.MICROS)
-        );
+        assertEquals(originalCreatedAt, reloaded.getCreatedAt());
     }
 
     @Test

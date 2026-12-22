@@ -1,0 +1,15 @@
+# Animals Module
+
+API specifications for registering, viewing, filtering, updating status, and transferring animals between farmers.
+
+[← Back to Specs Index](../README.md)
+
+## Endpoints
+
+| HTTP Method | Endpoint | Specification |
+|---|---|---|
+| `POST` | `/api/v1/animals` | Pending |
+| `GET` | `/api/v1/animals/{id}` | Pending |
+| `GET` | `/api/v1/animals` | Pending |
+| `PATCH` | `/api/v1/animals/{id}/status` | Pending *(Tier 2)* |
+| `POST` | `/api/v1/animals/{id}/transfer` | Pending *(Tier 2)* |

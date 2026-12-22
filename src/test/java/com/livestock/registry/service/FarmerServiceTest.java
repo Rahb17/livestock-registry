@@ -1,6 +1,7 @@
 package com.livestock.registry.service;
 
 import com.livestock.registry.dto.request.CreateFarmerRequest;
+import com.livestock.registry.dto.request.UpdateFarmerRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.entity.Farmer;
@@ -186,6 +187,73 @@ class FarmerServiceTest {
         assertTrue(response.isEmpty());
         assertEquals(0, response.getTotalElements());
         assertEquals(0, response.getTotalPages());
+    }
+
+    @Test
+    void updateFarmer_withValidRequest_updatesFieldsViaDirtyCheckingAndPreservesMetadata() {
+        Farmer existing = buildFarmer(1L, "Rajan Nair", "9847123456", "Kottayam", FarmerStatus.INACTIVE);
+        LocalDateTime originalCreatedAt = existing.getCreatedAt();
+        UpdateFarmerRequest request = new UpdateFarmerRequest("  Rajan K. Nair  ", "9895001122", "  Pala  ");
+
+        when(farmerRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(farmerRepository.existsByMobileAndIdNot("9895001122", 1L)).thenReturn(false);
+
+        FarmerResponse response = farmerService.updateFarmer(1L, request);
+
+        verify(farmerRepository, never()).save(any(Farmer.class));
+        assertEquals(1L, response.getId());
+        assertEquals("Rajan K. Nair", response.getName());
+        assertEquals("9895001122", response.getMobile());
+        assertEquals("Pala", response.getVillage());
+        assertEquals(FarmerStatus.INACTIVE, response.getStatus());
+        assertEquals(originalCreatedAt, response.getCreatedAt());
+    }
+
+    @Test
+    void updateFarmer_retainingExistingMobile_succeeds() {
+        Farmer existing = buildFarmer(1L, "Rajan Nair", "9847123456", "Kottayam", FarmerStatus.ACTIVE);
+        UpdateFarmerRequest request = new UpdateFarmerRequest("Rajan Nair", "9847123456", "Erattupetta");
+
+        when(farmerRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(farmerRepository.existsByMobileAndIdNot("9847123456", 1L)).thenReturn(false);
+
+        FarmerResponse response = farmerService.updateFarmer(1L, request);
+
+        verify(farmerRepository, never()).save(any(Farmer.class));
+        assertEquals("9847123456", response.getMobile());
+        assertEquals("Erattupetta", response.getVillage());
+    }
+
+    @Test
+    void updateFarmer_withMobileBelongingToAnotherFarmer_throwsDuplicateResourceException() {
+        Farmer existing = buildFarmer(1L, "Rajan Nair", "9847123456", "Kottayam", FarmerStatus.ACTIVE);
+        UpdateFarmerRequest request = new UpdateFarmerRequest("Rajan Nair", "9895234567", "Kottayam");
+
+        when(farmerRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(farmerRepository.existsByMobileAndIdNot("9895234567", 1L)).thenReturn(true);
+
+        DuplicateResourceException ex = assertThrows(
+                DuplicateResourceException.class,
+                () -> farmerService.updateFarmer(1L, request)
+        );
+
+        assertEquals("Farmer with mobile '9895234567' already exists", ex.getMessage());
+        assertEquals("9847123456", existing.getMobile());
+        verify(farmerRepository, never()).save(any(Farmer.class));
+    }
+
+    @Test
+    void updateFarmer_whenFarmerNotFound_throwsResourceNotFoundException() {
+        UpdateFarmerRequest request = new UpdateFarmerRequest("Rajan Nair", "9847123456", "Kottayam");
+        when(farmerRepository.findById(999L)).thenReturn(Optional.empty());
+
+        ResourceNotFoundException ex = assertThrows(
+                ResourceNotFoundException.class,
+                () -> farmerService.updateFarmer(999L, request)
+        );
+
+        assertEquals("Farmer not found with id: 999", ex.getMessage());
+        verify(farmerRepository, never()).existsByMobileAndIdNot(any(), any());
     }
 
     private Farmer buildFarmer(Long id, String name, String mobile, String village, FarmerStatus status) {

@@ -10,5 +10,7 @@ public interface FarmerRepository extends JpaRepository<Farmer, Long> {
 
     boolean existsByMobile(String mobile);
 
+    boolean existsByMobileAndIdNot(String mobile, Long id);
+
     Page<Farmer> findByStatus(FarmerStatus status, Pageable pageable);
 }

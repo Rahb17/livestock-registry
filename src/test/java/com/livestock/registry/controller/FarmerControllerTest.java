@@ -2,6 +2,7 @@ package com.livestock.registry.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.livestock.registry.dto.request.CreateFarmerRequest;
+import com.livestock.registry.dto.request.UpdateFarmerRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.enums.FarmerStatus;
@@ -20,9 +21,11 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -326,6 +329,99 @@ class FarmerControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("Invalid value 'UNKNOWN' for parameter 'status'. Allowed values: ACTIVE, INACTIVE"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void updateFarmer_withValidRequest_returns200Ok() throws Exception {
+        UpdateFarmerRequest request = new UpdateFarmerRequest("Rajan K. Nair", "9847123456", "Pala");
+        FarmerResponse response = new FarmerResponse(
+                1L,
+                "Rajan K. Nair",
+                "9847123456",
+                "Pala",
+                FarmerStatus.ACTIVE,
+                LocalDateTime.of(2026, 12, 22, 9, 40, 15)
+        );
+        when(farmerService.updateFarmer(eq(1L), any(UpdateFarmerRequest.class))).thenReturn(response);
+
+        mockMvc.perform(put("/api/v1/farmers/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.name").value("Rajan K. Nair"))
+                .andExpect(jsonPath("$.mobile").value("9847123456"))
+                .andExpect(jsonPath("$.village").value("Pala"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.createdAt").value("2026-12-22T09:40:15"));
+    }
+
+    @Test
+    void updateFarmer_withInvalidDataAndPaddedShortName_returns400WithFieldErrors() throws Exception {
+        String rawJson = """
+                {
+                  "name": " A ",
+                  "mobile": "5123456789",
+                  "village": "  "
+                }
+                """;
+
+        mockMvc.perform(put("/api/v1/farmers/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rawJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.fieldErrors[*].field", hasItem("name")))
+                .andExpect(jsonPath("$.fieldErrors[*].field", hasItem("mobile")))
+                .andExpect(jsonPath("$.fieldErrors[*].field", hasItem("village")));
+    }
+
+    @Test
+    void updateFarmer_withDuplicateMobile_returns409WithoutFieldErrors() throws Exception {
+        UpdateFarmerRequest request = new UpdateFarmerRequest("Rajan Nair", "9895234567", "Kottayam");
+        when(farmerService.updateFarmer(eq(1L), any(UpdateFarmerRequest.class)))
+                .thenThrow(new DuplicateResourceException("Farmer with mobile '9895234567' already exists"));
+
+        mockMvc.perform(put("/api/v1/farmers/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message").value("Farmer with mobile '9895234567' already exists"))
+                .andExpect(jsonPath("$.path").value("/api/v1/farmers/1"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void updateFarmer_whenFarmerNotFound_returns404WithoutFieldErrors() throws Exception {
+        UpdateFarmerRequest request = new UpdateFarmerRequest("Rajan Nair", "9847123456", "Kottayam");
+        when(farmerService.updateFarmer(eq(999L), any(UpdateFarmerRequest.class)))
+                .thenThrow(new ResourceNotFoundException("Farmer not found with id: 999"));
+
+        mockMvc.perform(put("/api/v1/farmers/999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Farmer not found with id: 999"))
+                .andExpect(jsonPath("$.path").value("/api/v1/farmers/999"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void updateFarmer_withNonNumericId_returns400WithoutFieldErrors() throws Exception {
+        UpdateFarmerRequest request = new UpdateFarmerRequest("Rajan Nair", "9847123456", "Kottayam");
+
+        mockMvc.perform(put("/api/v1/farmers/abc")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid value 'abc' for parameter 'id'"))
                 .andExpect(jsonPath("$.fieldErrors").doesNotExist());
     }
 }

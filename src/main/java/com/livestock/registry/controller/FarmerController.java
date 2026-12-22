@@ -1,6 +1,7 @@
 package com.livestock.registry.controller;
 
 import com.livestock.registry.dto.request.CreateFarmerRequest;
+import com.livestock.registry.dto.request.UpdateFarmerRequest;
 import com.livestock.registry.dto.response.ApiErrorResponse;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.dto.response.PageResponse;
@@ -23,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -244,6 +246,117 @@ public class FarmerController {
             @RequestParam(required = false) FarmerStatus status
     ) {
         PageResponse<FarmerResponse> response = farmerService.listFarmers(page, size, status);
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Update a farmer",
+            description = "Updates name, mobile, and village for an existing farmer. Preserves id, status, and createdAt. Mobile must remain unique across all other farmers (BR-1)."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Farmer updated successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = FarmerResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid input, invalid farmer ID, or malformed JSON",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T10:35:00",
+                                              "status": 400,
+                                              "error": "Bad Request",
+                                              "message": "Validation failed",
+                                              "path": "/api/v1/farmers/1",
+                                              "fieldErrors": [
+                                                {
+                                                  "field": "mobile",
+                                                  "message": "must be a 10-digit number starting with 6-9"
+                                                }
+                                              ]
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Farmer not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T10:35:00",
+                                              "status": 404,
+                                              "error": "Not Found",
+                                              "message": "Farmer not found with id: 999",
+                                              "path": "/api/v1/farmers/999"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Mobile number already belongs to another farmer (BR-1)",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T10:35:00",
+                                              "status": 409,
+                                              "error": "Conflict",
+                                              "message": "Farmer with mobile '9895234567' already exists",
+                                              "path": "/api/v1/farmers/1"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Unexpected internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)
+                    )
+            )
+    })
+    @PutMapping("/{id}")
+    public ResponseEntity<FarmerResponse> updateFarmer(
+            @Parameter(description = "Unique farmer identifier", example = "1")
+            @PathVariable Long id,
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "Updated farmer details",
+                    required = true,
+                    content = @Content(
+                            schema = @Schema(implementation = UpdateFarmerRequest.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "name": "Rajan K. Nair",
+                                              "mobile": "9847123456",
+                                              "village": "Pala"
+                                            }
+                                            """
+                            )
+                    )
+            )
+            @Valid @RequestBody UpdateFarmerRequest request
+    ) {
+        FarmerResponse response = farmerService.updateFarmer(id, request);
         return ResponseEntity.ok(response);
     }
 }

@@ -1,6 +1,7 @@
 package com.livestock.registry.service;
 
 import com.livestock.registry.dto.request.CreateFarmerRequest;
+import com.livestock.registry.dto.request.UpdateFarmerRequest;
 import com.livestock.registry.dto.response.FarmerResponse;
 import com.livestock.registry.dto.response.PageResponse;
 import com.livestock.registry.entity.Farmer;
@@ -66,5 +67,26 @@ public class FarmerService {
         log.debug("Listed farmers: page={}, size={}, status={}, returned={}, total={}",
                 page, size, status, responsePage.getNumberOfElements(), responsePage.getTotalElements());
         return PageResponse.from(responsePage);
+    }
+
+    @Transactional
+    public FarmerResponse updateFarmer(Long id, UpdateFarmerRequest request) {
+        Farmer farmer = farmerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Farmer not found with id: " + id));
+
+        String newMobile = request.getMobile();
+        // BR-1: Mobile must remain unique across all other farmers (keeping own mobile is allowed)
+        if (farmerRepository.existsByMobileAndIdNot(newMobile, id)) {
+            log.warn("Attempted to update farmer id={} with duplicate mobile: {}", id, newMobile);
+            throw new DuplicateResourceException("Farmer with mobile '" + newMobile + "' already exists");
+        }
+
+        // Rely on Hibernate dirty checking to flush the UPDATE on transaction commit
+        farmer.setName(request.getName());
+        farmer.setMobile(newMobile);
+        farmer.setVillage(request.getVillage());
+
+        log.info("Updated farmer with id={}", farmer.getId());
+        return farmerMapper.toResponse(farmer);
     }
 }

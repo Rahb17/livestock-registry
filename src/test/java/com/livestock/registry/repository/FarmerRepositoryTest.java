@@ -57,6 +57,18 @@ class FarmerRepositoryTest {
     }
 
     @Test
+    void existsByMobileAndIdNot_excludesCurrentFarmer() {
+        Farmer f1 = persistFarmer("Rajan Nair", "9847111111", "Kottayam", FarmerStatus.ACTIVE);
+        Farmer f2 = persistFarmer("Meera Menon", "9847222222", "Thrissur", FarmerStatus.INACTIVE);
+        entityManager.flush();
+
+        assertFalse(farmerRepository.existsByMobileAndIdNot("9847111111", f1.getId()));
+        assertTrue(farmerRepository.existsByMobileAndIdNot("9847222222", f1.getId()));
+        assertFalse(farmerRepository.existsByMobileAndIdNot("9847999999", f1.getId()));
+        assertTrue(farmerRepository.existsByMobileAndIdNot("9847111111", f2.getId()));
+    }
+
+    @Test
     void findAllAndFindByStatus_paginateAndSortByIdAscendingInDatabase() {
         Farmer f1 = persistFarmer("Rajan Nair", "9847111111", "Kottayam", FarmerStatus.ACTIVE);
         Farmer f2 = persistFarmer("Meera Menon", "9847222222", "Thrissur", FarmerStatus.INACTIVE);

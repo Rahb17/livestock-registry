@@ -16,11 +16,14 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -140,5 +143,70 @@ public class VaccinationController {
     ) {
         VaccinationResponse response = vaccinationService.recordVaccination(id, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Operation(
+            summary = "Get vaccination history for an animal",
+            description = "Returns all vaccinations for the specified animal (ALIVE or DECEASED), ordered newest first (vaccinationDate DESC, id DESC)."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Vaccination history retrieved successfully (empty array if none)"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid (non-numeric) animal ID",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T12:55:00",
+                                              "status": 400,
+                                              "error": "Bad Request",
+                                              "message": "Invalid value 'abc' for parameter 'id'",
+                                              "path": "/api/v1/animals/abc/vaccinations"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Animal not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                            {
+                                              "timestamp": "2026-12-22T12:55:00",
+                                              "status": 404,
+                                              "error": "Not Found",
+                                              "message": "Animal not found with id: 999",
+                                              "path": "/api/v1/animals/999/vaccinations"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Unexpected internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)
+                    )
+            )
+    })
+    @GetMapping("/animals/{id}/vaccinations")
+    public ResponseEntity<List<VaccinationResponse>> getVaccinationHistory(
+            @Parameter(description = "Unique animal identifier", example = "1")
+            @PathVariable Long id
+    ) {
+        List<VaccinationResponse> response = vaccinationService.getVaccinationHistory(id);
+        return ResponseEntity.ok(response);
     }
 }

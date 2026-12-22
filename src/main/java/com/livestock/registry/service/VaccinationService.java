@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -70,5 +71,19 @@ public class VaccinationService {
         log.info("Recorded vaccination id={} for animal id={} with vaccine='{}' on {}",
                 saved.getId(), animalId, saved.getVaccineName(), saved.getVaccinationDate());
         return vaccinationMapper.toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<VaccinationResponse> getVaccinationHistory(Long animalId) {
+        if (!animalRepository.existsById(animalId)) {
+            throw new ResourceNotFoundException("Animal not found with id: " + animalId);
+        }
+
+        List<Vaccination> vaccinations = vaccinationRepository.findByAnimalIdWithAnimalOrdered(animalId);
+        log.debug("Retrieved {} vaccination record(s) for animal id={}", vaccinations.size(), animalId);
+
+        return vaccinations.stream()
+                .map(vaccinationMapper::toResponse)
+                .toList();
     }
 }

@@ -13,5 +13,6 @@ REST backend service built with Java 21 and Spring Boot 3 for tracking **farmers
 - **Unique mobile enforcement (BR-1):** `mobile` uniqueness applies globally across both `ACTIVE` and `INACTIVE` farmers. On update, a farmer may retain their own current mobile number.
 - **Idempotent status updates:** Setting a farmer to the same status they already hold (`ACTIVE -> ACTIVE` or `INACTIVE -> INACTIVE`) succeeds with `200 OK` (BR-7 is still checked whenever the target status is `INACTIVE`).
 - **BR-6 30-day duplicate vaccine window:** Enforced per animal using case-insensitive trimmed `vaccineName` matching. Records 0–29 days apart (before or after the new `vaccinationDate`, handling backdated entries) are rejected with `422`. Records **exactly 30 days** apart and different vaccines on the same date are allowed.
+- **Vaccination history ordering:** `GET /api/v1/animals/{id}/vaccinations` returns a non-paginated array sorted by `vaccinationDate DESC, id DESC` so same-day vaccinations have deterministic newest-first ordering.
 
 *(Full README sections — architecture, API table, commands, Swagger/H2 URLs, completed/pending/future — will be finalized after all Tier 1 and Tier 2 APIs are complete.)*

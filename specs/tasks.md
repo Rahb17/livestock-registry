@@ -38,7 +38,7 @@
 
 ### Vaccinations (Tier 1 & Tier 2)
 - [x] `POST /api/v1/animals/{id}/vaccinations` ([record-vaccination.md](vaccinations/record-vaccination.md))
-- [ ] `GET /api/v1/animals/{id}/vaccinations` (`specs/vaccinations/get-vaccination-history.md` — spec not created yet)
+- [x] `GET /api/v1/animals/{id}/vaccinations` ([get-vaccination-history.md](vaccinations/get-vaccination-history.md))
 - [ ] `GET /api/v1/vaccinations/due` (`specs/vaccinations/get-due-vaccinations.md` — Tier 2, spec not created yet)
 
 ## Business Rules Checklist

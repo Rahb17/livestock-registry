@@ -20,11 +20,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -175,6 +177,72 @@ class VaccinationServiceTest {
 
         assertEquals("Vaccine 'fmd' was already administered to animal 1 within 30 days", ex.getMessage());
         verify(vaccinationRepository, never()).save(any(Vaccination.class));
+    }
+
+    @Test
+    void getVaccinationHistory_whenAnimalExists_returnsMappedList() {
+        Animal animal = buildAnimal(1L, LocalDate.of(2024, 3, 15), AnimalStatus.ALIVE);
+        Vaccination newer = buildVaccination(2L, animal, "HS", LocalDate.of(2026, 11, 15));
+        Vaccination older = buildVaccination(1L, animal, "FMD", LocalDate.of(2026, 10, 1));
+
+        when(animalRepository.existsById(1L)).thenReturn(true);
+        when(vaccinationRepository.findByAnimalIdWithAnimalOrdered(1L)).thenReturn(List.of(newer, older));
+
+        List<VaccinationResponse> result = vaccinationService.getVaccinationHistory(1L);
+
+        assertEquals(2, result.size());
+        assertEquals(2L, result.get(0).getId());
+        assertEquals("HS", result.get(0).getVaccineName());
+        assertEquals("001234567890", result.get(0).getAnimalTagNumber());
+        assertEquals(1L, result.get(1).getId());
+        assertEquals("FMD", result.get(1).getVaccineName());
+    }
+
+    @Test
+    void getVaccinationHistory_whenAnimalIsDeceased_stillReturnsHistory() {
+        Animal deceased = buildAnimal(2L, LocalDate.of(2023, 1, 1), AnimalStatus.DECEASED);
+        Vaccination record = buildVaccination(3L, deceased, "BQ", LocalDate.of(2025, 5, 10));
+
+        when(animalRepository.existsById(2L)).thenReturn(true);
+        when(vaccinationRepository.findByAnimalIdWithAnimalOrdered(2L)).thenReturn(List.of(record));
+
+        List<VaccinationResponse> result = vaccinationService.getVaccinationHistory(2L);
+
+        assertEquals(1, result.size());
+        assertEquals(3L, result.get(0).getId());
+    }
+
+    @Test
+    void getVaccinationHistory_whenAnimalHasNoVaccinations_returnsEmptyList() {
+        when(animalRepository.existsById(1L)).thenReturn(true);
+        when(vaccinationRepository.findByAnimalIdWithAnimalOrdered(1L)).thenReturn(List.of());
+
+        List<VaccinationResponse> result = vaccinationService.getVaccinationHistory(1L);
+
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void getVaccinationHistory_whenAnimalNotFound_throwsResourceNotFoundException() {
+        when(animalRepository.existsById(999L)).thenReturn(false);
+
+        ResourceNotFoundException ex = assertThrows(
+                ResourceNotFoundException.class,
+                () -> vaccinationService.getVaccinationHistory(999L)
+        );
+
+        assertEquals("Animal not found with id: 999", ex.getMessage());
+        verify(vaccinationRepository, never()).findByAnimalIdWithAnimalOrdered(any());
+    }
+
+    private Vaccination buildVaccination(Long id, Animal animal, String name, LocalDate date) {
+        Vaccination v = new Vaccination();
+        v.setId(id);
+        v.setAnimal(animal);
+        v.setVaccineName(name);
+        v.setVaccinationDate(date);
+        v.setAdministeredBy("Dr. Suresh Menon");
+        return v;
     }
 
     private Animal buildAnimal(Long id, LocalDate dob, AnimalStatus status) {

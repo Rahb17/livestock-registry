@@ -14,12 +14,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -171,6 +173,62 @@ class VaccinationControllerTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.status").value(422))
                 .andExpect(jsonPath("$.message").value("Vaccine 'FMD' was already administered to animal 1 within 30 days"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void getVaccinationHistory_whenRecordsExist_returns200OrderedList() throws Exception {
+        VaccinationResponse newer = new VaccinationResponse(
+                2L, 1L, "001234567890", "HS",
+                LocalDate.of(2026, 11, 15), LocalDate.of(2027, 5, 15), "Dr. Anita Nair"
+        );
+        VaccinationResponse older = new VaccinationResponse(
+                1L, 1L, "001234567890", "FMD",
+                LocalDate.of(2026, 10, 1), LocalDate.of(2027, 4, 1), "Dr. Suresh Menon"
+        );
+        when(vaccinationService.getVaccinationHistory(1L)).thenReturn(List.of(newer, older));
+
+        mockMvc.perform(get("/api/v1/animals/1/vaccinations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(2))
+                .andExpect(jsonPath("$[0].vaccineName").value("HS"))
+                .andExpect(jsonPath("$[1].id").value(1))
+                .andExpect(jsonPath("$[1].vaccineName").value("FMD"));
+    }
+
+    @Test
+    void getVaccinationHistory_whenNoRecordsExist_returns200EmptyArray() throws Exception {
+        when(vaccinationService.getVaccinationHistory(1L)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/animals/1/vaccinations"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void getVaccinationHistory_whenAnimalNotFound_returns404WithoutFieldErrors() throws Exception {
+        when(vaccinationService.getVaccinationHistory(999L))
+                .thenThrow(new ResourceNotFoundException("Animal not found with id: 999"));
+
+        mockMvc.perform(get("/api/v1/animals/999/vaccinations"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Animal not found with id: 999"))
+                .andExpect(jsonPath("$.path").value("/api/v1/animals/999/vaccinations"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void getVaccinationHistory_withNonNumericId_returns400WithoutFieldErrors() throws Exception {
+        mockMvc.perform(get("/api/v1/animals/abc/vaccinations"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Invalid value 'abc' for parameter 'id'"))
+                .andExpect(jsonPath("$.path").value("/api/v1/animals/abc/vaccinations"))
                 .andExpect(jsonPath("$.fieldErrors").doesNotExist());
     }
 }

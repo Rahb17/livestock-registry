@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface VaccinationRepository extends JpaRepository<Vaccination, Long> {
 
@@ -21,4 +22,12 @@ public interface VaccinationRepository extends JpaRepository<Vaccination, Long> 
             @Param("windowStart") LocalDate windowStart,
             @Param("windowEnd") LocalDate windowEnd
     );
+
+    @Query("""
+            SELECT v FROM Vaccination v
+            JOIN FETCH v.animal
+            WHERE v.animal.id = :animalId
+            ORDER BY v.vaccinationDate DESC, v.id DESC
+            """)
+    List<Vaccination> findByAnimalIdWithAnimalOrdered(@Param("animalId") Long animalId);
 }

@@ -7,12 +7,14 @@ import com.livestock.registry.enums.AnimalStatus;
 import com.livestock.registry.enums.FarmerStatus;
 import com.livestock.registry.enums.Gender;
 import com.livestock.registry.enums.Species;
+import jakarta.persistence.Persistence;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -80,6 +82,41 @@ class VaccinationRepositoryTest {
 
         Vaccination reloaded = vaccinationRepository.findById(saved.getId()).orElseThrow();
         assertEquals(longVetName, reloaded.getAdministeredBy());
+    }
+
+    @Test
+    void findByAnimalIdWithAnimalOrdered_sortsDateDescThenIdDescAndFetchesAnimal() {
+        Farmer farmer = persistFarmer("Rajan Nair", "9847123456", "Kottayam");
+        Animal animal1 = persistAnimal("000000000010", farmer);
+        Animal animal2 = persistAnimal("000000000020", farmer);
+        Animal noVaxAnimal = persistAnimal("000000000030", farmer);
+
+        Vaccination oldest = persistVaccinationReturning(animal1, "FMD", LocalDate.of(2026, 9, 1), "Dr. A");
+        Vaccination sameDayFirst = persistVaccinationReturning(animal1, "HS", LocalDate.of(2026, 11, 15), "Dr. A");
+        Vaccination sameDaySecond = persistVaccinationReturning(animal1, "BQ", LocalDate.of(2026, 11, 15), "Dr. B");
+        persistVaccinationReturning(animal2, "FMD", LocalDate.of(2026, 12, 1), "Dr. C");
+        entityManager.flush();
+        entityManager.clear();
+
+        List<Vaccination> history = vaccinationRepository.findByAnimalIdWithAnimalOrdered(animal1.getId());
+
+        assertEquals(3, history.size());
+        assertEquals(sameDaySecond.getId(), history.get(0).getId());
+        assertEquals(sameDayFirst.getId(), history.get(1).getId());
+        assertEquals(oldest.getId(), history.get(2).getId());
+        assertTrue(Persistence.getPersistenceUtil().isLoaded(history.get(0).getAnimal()));
+        assertEquals("000000000010", history.get(0).getAnimal().getTagNumber());
+
+        assertTrue(vaccinationRepository.findByAnimalIdWithAnimalOrdered(noVaxAnimal.getId()).isEmpty());
+    }
+
+    private Vaccination persistVaccinationReturning(Animal animal, String vaccineName, LocalDate date, String vet) {
+        Vaccination v = new Vaccination();
+        v.setAnimal(animal);
+        v.setVaccineName(vaccineName);
+        v.setVaccinationDate(date);
+        v.setAdministeredBy(vet);
+        return entityManager.persist(v);
     }
 
     private boolean isDuplicate(Long animalId, String vaccineName, LocalDate candidateDate) {

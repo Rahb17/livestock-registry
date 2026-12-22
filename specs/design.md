@@ -29,6 +29,7 @@ flowchart LR
 | `enums` | Domain enums stored as strings: `FarmerStatus`, `AnimalStatus`, `Species`, `Gender`. |
 | `exception` | Custom runtime exceptions (`ResourceNotFoundException`, `DuplicateResourceException`, `BusinessRuleException`) and single `GlobalExceptionHandler`. |
 | `mapper` | Simple manual `@Component` mappers converting entities to response DTOs. |
+| `validation` | Custom Jakarta Bean Validation annotation (`ValidVaccinationDates`) and validator (`VaccinationDatesValidator`) enforcing `nextDueDate > vaccinationDate`. |
 
 ## 2. Database Entity-Relationship Diagram
 
@@ -41,7 +42,7 @@ erDiagram
         bigint id PK "AUTO_INCREMENT"
         varchar(100) name "NOT NULL"
         varchar(10) mobile UK "NOT NULL, uk_farmers_mobile"
-        varchar(100) village "NOT NULL"
+        text village "NOT NULL"
         varchar(20) status "NOT NULL, ENUM STRING, default ACTIVE"
         timestamp created_at "NOT NULL, updatable=false"
     }
@@ -64,7 +65,7 @@ erDiagram
         varchar(100) vaccine_name "NOT NULL"
         date vaccination_date "NOT NULL"
         date next_due_date "NULLABLE"
-        varchar(100) administered_by "NOT NULL"
+        text administered_by "NOT NULL"
     }
 ```
 
@@ -130,9 +131,11 @@ Implemented in `GlobalExceptionHandler` (`@RestControllerAdvice`) returning `Api
 | `MethodArgumentTypeMismatchException` (bad enum/number param) | `400 Bad Request` | No |
 | `MissingServletRequestParameterException` | `400 Bad Request` | No |
 | `ResourceNotFoundException` / `NoResourceFoundException` | `404 Not Found` | No |
+| `HttpRequestMethodNotSupportedException` | `405 Method Not Allowed` (`Allow` header) | No |
 | `DuplicateResourceException` | `409 Conflict` | No |
 | `DataIntegrityViolationException` (unique constraint `uk_*` / SQLState `23505`) | `409 Conflict` | No |
 | `DataIntegrityViolationException` (other DB integrity errors) | `500 Internal Server Error` | No |
+| `HttpMediaTypeNotSupportedException` | `415 Unsupported Media Type` (`Accept` header) | No |
 | `BusinessRuleException` | `422 Unprocessable Entity` | No |
 | `Exception` (fallback) | `500 Internal Server Error` | No |
 

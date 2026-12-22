@@ -117,19 +117,19 @@ All error responses use this JSON structure (`fieldErrors` omitted unless valida
 
 API specification files are created **incrementally** inside `specs/farmers/`, `specs/animals/`, and `specs/vaccinations/`, immediately before implementing each endpoint.
 
-### Tier 1
-1. `POST /api/v1/farmers` — `specs/farmers/create-farmer.md` *(pending)*
-2. `GET /api/v1/farmers/{id}` — `specs/farmers/get-farmer-by-id.md` *(pending)*
-3. `GET /api/v1/farmers` — `specs/farmers/list-farmers.md` *(pending)*
-4. `PUT /api/v1/farmers/{id}` — `specs/farmers/update-farmer.md` *(pending)*
-5. `PATCH /api/v1/farmers/{id}/status` — `specs/farmers/update-farmer-status.md` *(pending)*
-6. `POST /api/v1/animals` — `specs/animals/register-animal.md` *(pending)*
-7. `GET /api/v1/animals/{id}` — `specs/animals/get-animal-by-id.md` *(pending)*
-8. `GET /api/v1/animals` — `specs/animals/list-animals.md` *(pending)*
-9. `POST /api/v1/animals/{id}/vaccinations` — `specs/vaccinations/record-vaccination.md` *(pending)*
-10. `GET /api/v1/animals/{id}/vaccinations` — `specs/vaccinations/get-vaccination-history.md` *(pending)*
+### Tier 1 (Completed)
+1. `POST /api/v1/farmers` — [create-farmer.md](farmers/create-farmer.md) *(completed)*
+2. `GET /api/v1/farmers/{id}` — [get-farmer-by-id.md](farmers/get-farmer-by-id.md) *(completed)*
+3. `GET /api/v1/farmers` — [list-farmers.md](farmers/list-farmers.md) *(completed)*
+4. `PUT /api/v1/farmers/{id}` — [update-farmer.md](farmers/update-farmer.md) *(completed)*
+5. `PATCH /api/v1/farmers/{id}/status` — [update-farmer-status.md](farmers/update-farmer-status.md) *(completed)*
+6. `POST /api/v1/animals` — [register-animal.md](animals/register-animal.md) *(completed)*
+7. `GET /api/v1/animals/{id}` — [get-animal-by-id.md](animals/get-animal-by-id.md) *(completed)*
+8. `GET /api/v1/animals` — [list-animals.md](animals/list-animals.md) *(completed)*
+9. `POST /api/v1/animals/{id}/vaccinations` — [record-vaccination.md](vaccinations/record-vaccination.md) *(completed)*
+10. `GET /api/v1/animals/{id}/vaccinations` — [get-vaccination-history.md](vaccinations/get-vaccination-history.md) *(completed)*
 
-### Tier 2
+### Tier 2 (Pending)
 11. `PATCH /api/v1/animals/{id}/status` — `specs/animals/update-animal-status.md` *(pending)*
 12. `POST /api/v1/animals/{id}/transfer` — `specs/animals/transfer-animal.md` *(pending)*
 13. `GET /api/v1/vaccinations/due` — `specs/vaccinations/get-due-vaccinations.md` *(pending)*

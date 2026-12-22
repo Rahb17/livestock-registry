@@ -21,14 +21,17 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -498,6 +501,36 @@ class FarmerControllerTest {
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Farmer not found with id: 999"))
                 .andExpect(jsonPath("$.path").value("/api/v1/farmers/999/status"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void deleteFarmer_returns405MethodNotAllowedWithAllowHeader() throws Exception {
+        mockMvc.perform(delete("/api/v1/farmers/1"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("GET")))
+                .andExpect(header().string("Allow", containsString("PUT")))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.error").value("Method Not Allowed"))
+                .andExpect(jsonPath("$.message").value("HTTP method 'DELETE' is not supported for this endpoint"))
+                .andExpect(jsonPath("$.path").value("/api/v1/farmers/1"))
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
+    }
+
+    @Test
+    void createFarmer_withUnsupportedMediaType_returns415WithoutFieldErrors() throws Exception {
+        mockMvc.perform(post("/api/v1/farmers")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("plain text payload"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(header().exists("Accept"))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.error").value("Unsupported Media Type"))
+                .andExpect(jsonPath("$.message", containsString("text/plain")))
+                .andExpect(jsonPath("$.message", containsString("not supported")))
+                .andExpect(jsonPath("$.path").value("/api/v1/farmers"))
                 .andExpect(jsonPath("$.fieldErrors").doesNotExist());
     }
 }

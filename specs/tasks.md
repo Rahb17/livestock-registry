@@ -17,6 +17,7 @@
 - [x] **Stage 1** — Locate JDK 21, initialize Git repo, configure `pom.xml`, create Maven Wrapper, base package structure, `specs/` folder structure, `requirements.md`, `design.md`, and `tasks.md`.
 - [x] **Stage 2** — Configure H2/JPA/Swagger in `application.properties`, add `OpenApiConfig`, create enums (`FarmerStatus`, `AnimalStatus`, `Species`, `Gender`), entities (`Farmer`, `Animal`, `Vaccination`), error DTOs (`ApiErrorResponse`, `FieldErrorDetail`), custom exceptions (`ResourceNotFoundException`, `DuplicateResourceException`, `BusinessRuleException`), and `GlobalExceptionHandler`.
 - [x] **Data Seeding** — Add `DataSeeder` (`CommandLineRunner`, `@Profile("!test")`) with 2 `ACTIVE` farmers, 4 animals (3 `ALIVE`, 1 `DECEASED`), and 4 valid vaccinations with relative due dates within 7 days.
+- [x] **Audit Fixes** — Handle `HttpRequestMethodNotSupportedException` (`405` + `Allow` header) and `HttpMediaTypeNotSupportedException` (`415` + `Accept` header) in `GlobalExceptionHandler` with MockMvc tests; sync `specs/design.md`, `specs/requirements.md`, and `README.md`.
 - [ ] **Final Documentation & Verification** — Write `README.md`, run `./mvnw clean verify`, and verify `./mvnw spring-boot:run`, Swagger UI, H2 console, and all 14 endpoints.
 
 ## API Implementation Checklist

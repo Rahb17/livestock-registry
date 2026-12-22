@@ -62,7 +62,7 @@ All unit, controller, repository, and integration tests run during `verify`:
 ./mvnw clean verify
 ```
 
-Current test suite (**114 tests**, all passing):
+Current test suite (**116 tests**, all passing):
 
 - Service unit tests (Mockito): `FarmerServiceTest`, `AnimalServiceTest`, `VaccinationServiceTest`
 - Controller tests (`@WebMvcTest` + MockMvc): `FarmerControllerTest`, `AnimalControllerTest`, `VaccinationControllerTest`
@@ -257,7 +257,9 @@ All error responses are returned by `GlobalExceptionHandler` (`@RestControllerAd
 | `201 Created` | Resource created (`POST /farmers`, `POST /animals`, `POST /animals/{id}/vaccinations`) |
 | `400 Bad Request` | Bean validation failure, cross-field date violation, invalid enum/date, malformed JSON, invalid path/query parameter, invalid pagination |
 | `404 Not Found` | Requested resource or endpoint does not exist |
+| `405 Method Not Allowed` | Unsupported HTTP method for an existing endpoint (includes `Allow` header) |
 | `409 Conflict` | Duplicate mobile (BR-1), duplicate tag number (BR-2), or DB unique constraint violation (`uk_*` / SQLState `23505`) |
+| `415 Unsupported Media Type` | Unsupported request `Content-Type` (includes `Accept` header) |
 | `422 Unprocessable Entity` | Business rule violation (BR-3 through BR-7) |
 | `500 Internal Server Error` | Unexpected server error or non-uniqueness database integrity violation |
 
@@ -294,7 +296,7 @@ All error responses are returned by `GlobalExceptionHandler` (`@RestControllerAd
 - Global exception handling (`GlobalExceptionHandler`) with standard error DTOs and unique-constraint detection
 - All **10 Tier 1 APIs** (Farmers: 5, Animals: 3, Vaccinations: 2)
 - Business rules **BR-1 to BR-7** and custom cross-field validator (`@ValidVaccinationDates`)
-- **114 automated tests** across service, controller, repository, and integration layers
+- **116 automated tests** across service, controller, repository, and integration layers
 
 ## 19. Pending Features
 

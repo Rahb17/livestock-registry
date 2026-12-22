@@ -15,8 +15,8 @@
 ## Project Foundation Checklist
 
 - [x] **Stage 1** — Locate JDK 21, initialize Git repo, configure `pom.xml`, create Maven Wrapper, base package structure, `specs/` folder structure, `requirements.md`, `design.md`, and `tasks.md`.
-- [ ] **Stage 2** — Configure H2/JPA/Swagger in `application.properties`, create enums, entities (`Farmer`, `Animal`, `Vaccination`), custom exceptions, and `GlobalExceptionHandler`.
-- [ ] **Data Seeding & OpenAPI** — Add `OpenApiConfig` and `DataSeeder` (`CommandLineRunner`).
+- [x] **Stage 2** — Configure H2/JPA/Swagger in `application.properties`, add `OpenApiConfig`, create enums (`FarmerStatus`, `AnimalStatus`, `Species`, `Gender`), entities (`Farmer`, `Animal`, `Vaccination`), error DTOs (`ApiErrorResponse`, `FieldErrorDetail`), custom exceptions (`ResourceNotFoundException`, `DuplicateResourceException`, `BusinessRuleException`), and `GlobalExceptionHandler`.
+- [ ] **Data Seeding** — Add `DataSeeder` (`CommandLineRunner`).
 - [ ] **Final Documentation & Verification** — Write `README.md`, run `./mvnw clean verify`, and verify `./mvnw spring-boot:run`, Swagger UI, H2 console, and all 14 endpoints.
 
 ## API Implementation Checklist

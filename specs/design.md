@@ -69,10 +69,12 @@ erDiagram
 ```
 
 ### Relationship Decisions
-- **Unidirectional `@ManyToOne(fetch = FetchType.LAZY, optional = false)`** on `Animal.farmer` and `Vaccination.animal`.
+- **Unidirectional `@ManyToOne(fetch = FetchType.LAZY, optional = false)`** on `Animal.farmer` (`fk_animals_farmer`) and `Vaccination.animal` (`fk_vaccinations_animal`).
+- Entities use Lombok `@Getter`, `@Setter`, and `@NoArgsConstructor` (never `@Data`) to avoid Hibernate equality/lazy-loading bugs.
 - Keeps entities small and prevents accidental bidirectional recursion or unnecessary collection loading.
 - Database-level unique constraints (`uk_farmers_mobile`, `uk_animals_tag_number`) enforce BR-1 and BR-2 even under concurrent requests.
 - `mobile` and `tagNumber` are `String` columns so leading zeros are never lost.
+- `createdAt` is automatically set via `@PrePersist` and marked `updatable = false`.
 - `open-in-view=false` in `application.properties` avoids holding DB connections open during JSON serialization.
 
 ## 3. Key Technical Designs
@@ -118,6 +120,8 @@ ORDER BY v.nextDueDate ASC, v.id ASC
 Executes in a single query and prevents lazy-loading issues.
 
 ### Error Handling Flow
+Implemented in `GlobalExceptionHandler` (`@RestControllerAdvice`) returning `ApiErrorResponse` (`timestamp`, `status`, `error`, `message`, `path`, and optional `fieldErrors` via `FieldErrorDetail` with `@JsonInclude(NON_EMPTY)`):
+
 | Exception | HTTP Status | `fieldErrors` |
 |---|---|---|
 | `MethodArgumentNotValidException` | `400 Bad Request` | Yes |
@@ -125,17 +129,20 @@ Executes in a single query and prevents lazy-loading issues.
 | `HttpMessageNotReadableException` (bad JSON, invalid enum/date) | `400 Bad Request` | No |
 | `MethodArgumentTypeMismatchException` (bad enum/number param) | `400 Bad Request` | No |
 | `MissingServletRequestParameterException` | `400 Bad Request` | No |
-| `ResourceNotFoundException` | `404 Not Found` | No |
+| `ResourceNotFoundException` / `NoResourceFoundException` | `404 Not Found` | No |
 | `DuplicateResourceException` | `409 Conflict` | No |
-| `DataIntegrityViolationException` | `409 Conflict` | No |
+| `DataIntegrityViolationException` (unique constraint `uk_*` / SQLState `23505`) | `409 Conflict` | No |
+| `DataIntegrityViolationException` (other DB integrity errors) | `500 Internal Server Error` | No |
 | `BusinessRuleException` | `422 Unprocessable Entity` | No |
 | `Exception` (fallback) | `500 Internal Server Error` | No |
 
 ## 4. Configuration
 
+- **Config file:** `src/main/resources/application.properties`
 - **H2 JDBC URL:** `jdbc:h2:mem:livestockdb`
 - **H2 Username:** `sa` (empty password)
-- **H2 Console:** `http://localhost:8080/h2-console`
-- **Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **H2 Console:** `http://localhost:8080/h2-console` (`spring.h2.console.enabled=true`)
+- **JPA DDL:** `spring.jpa.hibernate.ddl-auto=create-drop`, `open-in-view=false`, `show-sql=false` (SQL logged once via SLF4J `org.hibernate.SQL=DEBUG`), `format_sql=true`
+- **Swagger UI:** `http://localhost:8080/swagger-ui.html` (configured via `OpenApiConfig`)
 - **OpenAPI JSON:** `http://localhost:8080/v3/api-docs`
 - **Java Version:** 21 (`<java.version>21</java.version>`)
